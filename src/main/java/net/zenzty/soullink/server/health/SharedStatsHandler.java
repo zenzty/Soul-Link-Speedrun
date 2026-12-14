@@ -7,7 +7,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.util.Mth;
 import net.minecraft.world.damagesource.DamageSource;
 import net.zenzty.soullink.SoulLink;
 import net.zenzty.soullink.server.manhunt.ManhuntManager;
@@ -103,8 +102,8 @@ public class SharedStatsHandler {
     }
 
     public static void restore(float health, int hunger, float saturation, float absorption, float maxHealth) {
-        sharedHealth = Mth.clamp(health, 0.0f, maxHealth);
-        sharedHunger = Mth.clamp(hunger, 0, 20);
+        sharedHealth = Math.clamp(health, 0.0f, maxHealth);
+        sharedHunger = Math.clamp(hunger, 0, 20);
         sharedSaturation = Math.max(0.0f, saturation);
         sharedAbsorption = Math.max(0.0f, absorption);
         isSyncing = false;
@@ -185,7 +184,7 @@ public class SharedStatsHandler {
             }
 
             // Update the master health to match the damaged player's health
-            sharedHealth = Mth.clamp(newHealth, 0.0f, getMaxHealth());
+            sharedHealth = Math.clamp(newHealth, 0.0f, getMaxHealth());
 
             // Check for death condition
             if (sharedHealth <= 0) {
@@ -297,7 +296,7 @@ public class SharedStatsHandler {
             damageAccumulator = 0.0f;
 
             float oldHealth = sharedHealth;
-            sharedHealth = Mth.clamp(sharedHealth - damageToApply, 0.0f, getMaxHealth());
+            sharedHealth = Math.clamp(sharedHealth - damageToApply, 0.0f, getMaxHealth());
 
             // Sync to all players
             for (ServerPlayer player : server.getPlayerList().getPlayers()) {
@@ -342,7 +341,7 @@ public class SharedStatsHandler {
         isSyncing = true;
         try {
             float oldHealth = sharedHealth;
-            sharedHealth = Mth.clamp(newHealth, 0.0f, getMaxHealth());
+            sharedHealth = Math.clamp(newHealth, 0.0f, getMaxHealth());
 
             if (sharedHealth > oldHealth) {
                 MinecraftServer server = runManager.getServer();
@@ -425,7 +424,7 @@ public class SharedStatsHandler {
             isSyncing = true;
             try {
                 float oldHealth = sharedHealth;
-                sharedHealth = Mth.clamp(sharedHealth + healToApply, 0.0f, getMaxHealth());
+                sharedHealth = Math.clamp(sharedHealth + healToApply, 0.0f, getMaxHealth());
 
                 if (sharedHealth > oldHealth) {
                     // Sync to all players
@@ -476,7 +475,7 @@ public class SharedStatsHandler {
         isSyncing = true;
         try {
             float oldAbsorption = sharedAbsorption;
-            sharedAbsorption = Mth.clamp(newAbsorption, 0.0f, 20.0f);
+            sharedAbsorption = Math.clamp(newAbsorption, 0.0f, 20.0f);
 
             MinecraftServer server = runManager.getServer();
             if (server == null) return;
@@ -557,7 +556,7 @@ public class SharedStatsHandler {
             isSyncing = true;
             try {
                 float oldHealth = sharedHealth;
-                sharedHealth = Mth.clamp(sharedHealth + healToApply, 0.0f, getMaxHealth());
+                sharedHealth = Math.clamp(sharedHealth + healToApply, 0.0f, getMaxHealth());
 
                 if (sharedHealth > oldHealth) {
                     // Sync to all players
@@ -608,8 +607,8 @@ public class SharedStatsHandler {
                 return;
             }
 
-            sharedHunger = Mth.clamp(newFoodLevel, 0, 20);
-            sharedSaturation = Mth.clamp(newSaturation, 0.0f, 20.0f);
+            sharedHunger = Math.clamp(newFoodLevel, 0, 20);
+            sharedSaturation = Math.clamp(newSaturation, 0.0f, 20.0f);
 
             MinecraftServer server = runManager.getServer();
             if (server == null) return;
@@ -682,14 +681,14 @@ public class SharedStatsHandler {
                 // Apply accumulated food drain (whole numbers only)
                 int foodToApply = (int) hungerDrainAccumulator;
                 if (foodToApply > 0) {
-                    sharedHunger = Mth.clamp(sharedHunger - foodToApply, 0, 20);
+                    sharedHunger = Math.clamp(sharedHunger - foodToApply, 0, 20);
                     hungerDrainAccumulator -= foodToApply;
                 }
 
                 // Apply accumulated saturation drain
                 if (saturationDrainAccumulator >= 0.1f) {
                     float satToApply = saturationDrainAccumulator;
-                    sharedSaturation = Mth.clamp(sharedSaturation - satToApply, 0.0f, 20.0f);
+                    sharedSaturation = Math.clamp(sharedSaturation - satToApply, 0.0f, 20.0f);
                     saturationDrainAccumulator = 0.0f;
                 }
 
@@ -810,7 +809,7 @@ public class SharedStatsHandler {
      * Force sets the shared health (for admin/debug purposes).
      */
     public static void setSharedHealth(float health, MinecraftServer server) {
-        float clampedHealth = Mth.clamp(health, 0.0f, getMaxHealth());
+        float clampedHealth = Math.clamp(health, 0.0f, getMaxHealth());
 
         if (server == null) {
             sharedHealth = clampedHealth;

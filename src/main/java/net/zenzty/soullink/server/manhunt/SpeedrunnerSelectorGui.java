@@ -201,7 +201,7 @@ public class SpeedrunnerSelectorGui {
 
     private static class VirtualSlot extends Slot {
         VirtualSlot(Container inventory, int index, int x, int y) {
-            super(inventory, index, x, y);
+            super(inventory, index, x, y, Slot.Section.CONTAINER);
         }
 
         @Override
@@ -246,11 +246,16 @@ public class SpeedrunnerSelectorGui {
             for (int row = 0; row < 3; ++row) {
                 for (int col = 0; col < 9; ++col) {
                     this.addSlot(new Slot(
-                            player.getInventory(), col + row * 9 + 9, 8 + col * 18, 103 + row * 18 + headerOffset));
+                            player.getInventory(),
+                            col + row * 9 + 9,
+                            8 + col * 18,
+                            103 + row * 18 + headerOffset,
+                            Slot.Section.INVENTORY));
                 }
             }
             for (int col = 0; col < 9; ++col) {
-                this.addSlot(new Slot(player.getInventory(), col, 8 + col * 18, 161 + headerOffset));
+                this.addSlot(
+                        new Slot(player.getInventory(), col, 8 + col * 18, 161 + headerOffset, Slot.Section.HOTBAR));
             }
         }
 

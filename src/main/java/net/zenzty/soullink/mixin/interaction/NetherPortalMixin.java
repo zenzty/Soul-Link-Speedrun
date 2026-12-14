@@ -75,15 +75,15 @@ public abstract class NetherPortalMixin {
         double scale = world.dimensionType().coordinateScale()
                 / destinationWorld.dimensionType().coordinateScale();
 
-        double scaledX = net.minecraft.util.Mth.clamp(
+        double scaledX = Math.clamp(
                 entity.getX() * scale,
                 destinationWorld.getWorldBorder().getMinX(),
                 destinationWorld.getWorldBorder().getMaxX());
-        double scaledZ = net.minecraft.util.Mth.clamp(
+        double scaledZ = Math.clamp(
                 entity.getZ() * scale,
                 destinationWorld.getWorldBorder().getMinZ(),
                 destinationWorld.getWorldBorder().getMaxZ());
-        int scaledY = net.minecraft.util.Mth.clamp(
+        int scaledY = Math.clamp(
                 entity.getBlockY(),
                 destinationWorld.getMinY(),
                 destinationWorld.getMinY() + destinationWorld.getHeight() - 1);

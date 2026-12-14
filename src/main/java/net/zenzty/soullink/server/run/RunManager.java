@@ -276,10 +276,9 @@ public class RunManager {
         for (ServerLevel world : server.getAllLevels()) {
             try {
                 server.getCommands()
-                        .getDispatcher()
-                        .execute(
-                                "execute in " + world.dimension().identifier() + " run gamerule locator_bar false",
-                                server.createCommandSourceStack().withSuppressedOutput());
+                        .performPrefixedCommand(
+                                server.createCommandSourceStack().withSuppressedOutput(),
+                                "execute in " + world.dimension().identifier() + " run gamerule locator_bar false");
             } catch (Exception e) {
                 SoulLink.LOGGER.warn(
                         "Could not disable locator_bar in {}: {}",

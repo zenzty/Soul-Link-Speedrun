@@ -22,7 +22,7 @@ public abstract class ArmorSlotMixin extends Slot {
 
     // Dummy constructor required by mixin when extending Slot
     private ArmorSlotMixin() {
-        super(null, 0, 0, 0);
+        super(null, 0, 0, 0, Slot.Section.EQUIPMENT);
     }
 
     @Inject(

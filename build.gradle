@@ -21,7 +21,7 @@ repositories {
 }
 
 dependencies {
-	// Minecraft 26.1 is unobfuscated, so no mappings dependency is required and mod
+	// Minecraft 26.1+ is unobfuscated, so no mappings dependency is required and mod
 	// dependencies use the plain implementation/include configurations.
 	// See https://docs.fabricmc.net/develop/porting/ for details.
 	minecraft "com.mojang:minecraft:${project.minecraft_version}"
