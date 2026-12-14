@@ -53,6 +53,7 @@ public class WorldPoolManager {
     }
 
     public void cleanup() {
+        backgroundSpawnFinder.cancel();
         PooledRun run;
         while ((run = readyRuns.poll()) != null) {
             if (run.overworld() != null) run.overworld().delete();
@@ -65,6 +66,8 @@ public class WorldPoolManager {
             if (currentlyBuildingRun.nether() != null)
                 currentlyBuildingRun.nether().delete();
             if (currentlyBuildingRun.end() != null) currentlyBuildingRun.end().delete();
+            currentlyBuildingRun = null;
         }
+        isGenerating = false;
     }
 }
