@@ -116,8 +116,8 @@ The run is only considered a success once the Ender Dragon is defeated.
 | Dependency |  Version   | Type | Note                             |
 | :--- |:----------:| :---: |:---------------------------------|
 | **Fabric Loader** | `>=0.19.3` | Required | Minimum version 0.19.3           |
-| **Fabric API** |    `*`     | Required | Any version compatible with 26.1 |
-| **Fantasy** |  `v0.8.0`  | Included | Bundled in mod JAR               |
+| **Fabric API** |    `*`     | Required | Any version compatible with 26.2 |
+| **Fantasy** |  `v0.8.2`  | Included | Bundled in mod JAR               |
 
 <br>
 

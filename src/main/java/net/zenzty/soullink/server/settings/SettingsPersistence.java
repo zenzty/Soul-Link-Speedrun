@@ -28,6 +28,7 @@ public final class SettingsPersistence {
      * in-memory defaults. Call on SERVER_STARTED before RunManager.init.
      */
     public static void load(MinecraftServer server) {
+        Settings.getInstance().resetToDefaults();
         Path path = getSettingsPath(server);
         if (!Files.isRegularFile(path)) {
             SoulLink.LOGGER.debug("No settings file at {}, using defaults", path);

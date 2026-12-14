@@ -216,6 +216,17 @@ public class Settings {
         this.pendingSnapshot = snapshot;
     }
 
+    public void resetToDefaults() {
+        this.difficulty = Difficulty.NORMAL;
+        this.halfHeartMode = false;
+        this.sharedPotions = false;
+        this.sharedJumping = false;
+        this.manhuntMode = false;
+        this.syncedInventory = false;
+        this.damageLogEnabled = true;
+        this.pendingSnapshot = null;
+    }
+
     private static boolean isChaosLocked() {
         try {
             RunManager runManager = RunManager.getInstance();

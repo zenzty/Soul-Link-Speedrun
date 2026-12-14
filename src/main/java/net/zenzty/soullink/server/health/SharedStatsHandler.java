@@ -46,6 +46,14 @@ public class SharedStatsHandler {
      * Gets the current max health based on settings.
      */
     private static float getMaxHealth() {
+        try {
+            RunManager runManager = RunManager.getInstance();
+            if (runManager.isRunActive()) {
+                return runManager.isHalfHeartRun() ? 1.0f : 20.0f;
+            }
+        } catch (IllegalStateException ignored) {
+            // Fall back to configured settings when RunManager is not initialized
+        }
         return Settings.getInstance().isHalfHeartMode() ? 1.0f : 20.0f;
     }
 
@@ -105,6 +113,8 @@ public class SharedStatsHandler {
         hungerDrainAccumulator = 0.0f;
         saturationDrainAccumulator = 0.0f;
         damageAccumulator = 0.0f;
+        SharedPotionHandler.reset();
+        SharedJumpHandler.reset();
         SoulLink.LOGGER.info("Shared stats restored (maxHealth={})", maxHealth);
     }
 

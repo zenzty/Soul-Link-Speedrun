@@ -721,6 +721,7 @@ public class RunManager {
             SoulLink.LOGGER.info("Restored {} run {}", restoredState, saved.activeRunId);
         } catch (Exception e) {
             SoulLink.LOGGER.error("Failed to restore run", e);
+            saved.clearActiveRun();
             gameState = RunState.IDLE;
             participants.clear();
             resumeLocations.clear();
@@ -862,6 +863,10 @@ public class RunManager {
 
     public boolean isManhuntRun() {
         return runManhuntMode;
+    }
+
+    public boolean isHalfHeartRun() {
+        return runHalfHeartMode;
     }
 
     public ServerLevel getTemporaryOverworld() {
