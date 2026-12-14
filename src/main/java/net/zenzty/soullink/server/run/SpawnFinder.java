@@ -14,12 +14,18 @@ public class SpawnFinder {
     private BlockPos validSpawnPos = null;
     private boolean searchComplete = false;
     private int attempts = 0;
+    private volatile boolean cancelled = false;
     private final Random random = new Random();
 
     public void reset() {
         validSpawnPos = null;
         searchComplete = false;
         attempts = 0;
+        cancelled = false;
+    }
+
+    public void cancel() {
+        this.cancelled = true;
     }
 
     public void injectSpawnPos(BlockPos pos) {
@@ -33,6 +39,9 @@ public class SpawnFinder {
     }
 
     private void searchWithVanillaReroll(ServerLevel world, BlockPos suggestion) {
+        if (cancelled || !world.getServer().isRunning()) {
+            return;
+        }
         attempts++;
         if (attempts > 50) {
             validSpawnPos = new BlockPos(0, 64, 0);
@@ -44,6 +53,9 @@ public class SpawnFinder {
         PlayerSpawnFinder.findSpawn(world, suggestion)
                 .whenCompleteAsync(
                         (vec, throwable) -> {
+                            if (cancelled || !world.getServer().isRunning()) {
+                                return;
+                            }
                             if (throwable != null || vec == null) {
                                 SoulLink.LOGGER.warn(
                                         "Vanilla SpawnFinder did not find a location around {}, rerolling...",
@@ -69,6 +81,9 @@ public class SpawnFinder {
     }
 
     private void reroll(ServerLevel world, BlockPos oldSuggestion) {
+        if (cancelled || !world.getServer().isRunning()) {
+            return;
+        }
         int jumpDistanceX = 500 + random.nextInt(1000);
         int jumpDistanceZ = 500 + random.nextInt(1000);
 
