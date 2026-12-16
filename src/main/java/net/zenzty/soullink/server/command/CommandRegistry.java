@@ -4,7 +4,6 @@ import com.mojang.brigadier.Command;
 import com.mojang.brigadier.context.CommandContext;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.minecraft.ChatFormatting;
-import net.minecraft.commands.CommandPermissionLevels;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
@@ -32,7 +31,13 @@ public class CommandRegistry {
             // /stoprun - Admin command to stop current run (requires
             // gamemaster permission)
             dispatcher.register(Commands.literal("stoprun")
-                    .requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS))
+                    // spotless:off
+                    //? if >=26.4 {
+                    .requires(Commands.hasPermission(net.minecraft.commands.CommandPermissionLevels.LEVEL_GAMEMASTERS))
+                    //?} else {
+                    /*.requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+                    *///?}
+                    // spotless:on
                     .executes(CommandRegistry::handleStopRun));
 
             // /runinfo - Display current run info

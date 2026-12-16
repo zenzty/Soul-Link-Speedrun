@@ -2,7 +2,6 @@ package net.zenzty.soullink.server.manhunt;
 
 import java.util.Collection;
 import java.util.HashSet;
-import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import net.minecraft.ChatFormatting;
@@ -11,7 +10,6 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.scores.PlayerTeam;
 import net.minecraft.world.scores.Scoreboard;
-import net.minecraft.world.scores.TeamColor;
 import net.zenzty.soullink.SoulLink;
 
 /**
@@ -158,7 +156,13 @@ public class ManhuntManager {
             runnersTeam = scoreboard.addPlayerTeam(RUNNERS_TEAM);
         }
         runnersTeam.setDisplayName(Component.literal("Runners"));
-        runnersTeam.setColor(Optional.of(TeamColor.WHITE));
+        // spotless:off
+        //? if >=26.2 {
+        runnersTeam.setColor(java.util.Optional.of(net.minecraft.world.scores.TeamColor.WHITE));
+        //?} else {
+        /*runnersTeam.setColor(ChatFormatting.WHITE);
+        *///?}
+        // spotless:on
         runnersTeam.setPlayerPrefix(Component.empty()
                 .append(Component.literal("Runner").withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD))
                 .append(Component.literal(" | ").withStyle(ChatFormatting.DARK_GRAY)));
@@ -169,7 +173,13 @@ public class ManhuntManager {
             huntersTeam = scoreboard.addPlayerTeam(HUNTERS_TEAM);
         }
         huntersTeam.setDisplayName(Component.literal("Hunters"));
-        huntersTeam.setColor(Optional.of(TeamColor.WHITE));
+        // spotless:off
+        //? if >=26.2 {
+        huntersTeam.setColor(java.util.Optional.of(net.minecraft.world.scores.TeamColor.WHITE));
+        //?} else {
+        /*huntersTeam.setColor(ChatFormatting.WHITE);
+        *///?}
+        // spotless:on
         huntersTeam.setPlayerPrefix(Component.empty()
                 .append(Component.literal("Hunter").withStyle(ChatFormatting.RED, ChatFormatting.BOLD))
                 .append(Component.literal(" | ").withStyle(ChatFormatting.DARK_GRAY)));

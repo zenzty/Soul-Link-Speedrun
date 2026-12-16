@@ -22,7 +22,13 @@ public abstract class ArmorSlotMixin extends Slot {
 
     // Dummy constructor required by mixin when extending Slot
     private ArmorSlotMixin() {
+        // spotless:off
+        //? if >=26.4 {
         super(null, 0, 0, 0, Slot.Section.EQUIPMENT);
+        //?} else {
+        /*super(null, 0, 0, 0);
+        *///?}
+        // spotless:on
     }
 
     @Inject(
