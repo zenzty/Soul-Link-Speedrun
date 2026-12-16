@@ -1,0 +1,19 @@
+# Changelog
+
+## [1.5.1+26.4] - 2026-12-17
+
+### Fixed
+
+- Fixed natural heart regeneration not syncing in Minecraft `26.4`.
+
+## [1.5.0] - 2026-12-14
+
+### Added
+
+- **Persistent runs:** Promoted from beta to stable across Minecraft `26.1`, `26.2`, `26.3`, and `26.4`. Stopping the server now pauses and saves active runs (world dimensions, timer, shared health/hunger, inventories, Manhunt roles, and queued `/chaos` settings) and restores them when the server starts again (contributed by @NGeri244 / Ablak).
+- Support for **Minecraft 26.4** (Fabric Loader `>=0.20.1`, Fabric API `>=0.169.4+26.4`, Fantasy `0.8.5+26.4`).
+
+### Fixed
+
+- Fixed a shutdown crash when stopping the server while the next background run world was still searching for spawn.
+- Tightened Minecraft version range metadata and isolated settings across singleplayer worlds.

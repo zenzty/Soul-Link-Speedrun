@@ -72,6 +72,34 @@ public abstract class LivingEntityMixin {
         }
     }
 
+    // spotless:off
+    //? if >=26.4 {
+    @Inject(method = "healNaturally", at = @At("HEAD"))
+    private void recordPreNaturalHeal(float amount, CallbackInfo ci) {
+        if ((Object) this instanceof ServerPlayer player) {
+            this.preHealHealth = player.getHealth();
+        }
+    }
+
+    @Inject(method = "healNaturally", at = @At("TAIL"))
+    private void onHealNaturally(float amount, CallbackInfo ci) {
+        if (!((Object) this instanceof ServerPlayer player)) {
+            return;
+        }
+
+        RunManager runManager = RunManager.getInstance();
+        if (runManager == null || !runManager.isRunActive() || SharedStatsHandler.isSyncing()) {
+            return;
+        }
+
+        float applied = player.getHealth() - preHealHealth;
+        if (applied <= 0) return;
+
+        SharedStatsHandler.onNaturalRegen(player, applied);
+    }
+    //?}
+    // spotless:on
+
     /**
      * Intercepts armor equip via right-click outside inventory to sync to all players.
      */
