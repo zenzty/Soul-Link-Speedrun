@@ -125,7 +125,13 @@ public class SettingsGui {
          */
         public void populateItems() {
             // Fill with gray stained glass panes as background
+            // spotless:off
+            //? if >=26.2 {
             ItemStack filler = new ItemStack(Items.STAINED_GLASS_PANE.gray());
+            //?} else {
+            /*ItemStack filler = new ItemStack(Items.GRAY_STAINED_GLASS_PANE);
+            *///?}
+            // spotless:on
             filler.set(DataComponents.CUSTOM_NAME, Component.literal(" "));
             for (int i = 0; i < INVENTORY_SIZE; i++) {
                 setItem(i, filler.copy());
@@ -321,8 +327,14 @@ public class SettingsGui {
         }
 
         private ItemStack createSyncedInventoryItem() {
+            // spotless:off
+            //? if >=26.2 {
             ItemStack item = new ItemStack(
                     pendingSyncedInventory ? Items.COPPER_CHEST.weathering().unaffected() : Items.CHEST);
+            //?} else {
+            /*ItemStack item = new ItemStack(pendingSyncedInventory ? Items.COPPER_CHEST : Items.CHEST);
+            *///?}
+            // spotless:on
             item.set(
                     DataComponents.CUSTOM_NAME,
                     createItemName("Synced Inventory", ChatFormatting.DARK_AQUA, ChatFormatting.BOLD));
@@ -543,7 +555,13 @@ public class SettingsGui {
      */
     private static class VirtualSlot extends Slot {
         VirtualSlot(Container inventory, int index, int x, int y) {
+            // spotless:off
+            //? if >=26.4 {
             super(inventory, index, x, y, Slot.Section.CONTAINER);
+            //?} else {
+            /*super(inventory, index, x, y);
+            *///?}
+            // spotless:on
         }
 
         @Override

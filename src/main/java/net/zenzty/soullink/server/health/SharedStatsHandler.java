@@ -580,6 +580,13 @@ public class SharedStatsHandler {
             } finally {
                 isSyncing = false;
             }
+        } else {
+            isSyncing = true;
+            try {
+                regenPlayer.setHealth(sharedHealth);
+            } finally {
+                isSyncing = false;
+            }
         }
     }
 

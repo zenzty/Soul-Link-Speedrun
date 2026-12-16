@@ -107,7 +107,13 @@ public class SpeedrunnerSelectorGui {
         }
 
         private ItemStack createFillerItem() {
+            // spotless:off
+            //? if >=26.2 {
             ItemStack filler = new ItemStack(Items.STAINED_GLASS_PANE.gray());
+            //?} else {
+            /*ItemStack filler = new ItemStack(Items.GRAY_STAINED_GLASS_PANE);
+            *///?}
+            // spotless:on
             filler.set(DataComponents.CUSTOM_NAME, Component.literal(" "));
             return filler;
         }
@@ -201,7 +207,13 @@ public class SpeedrunnerSelectorGui {
 
     private static class VirtualSlot extends Slot {
         VirtualSlot(Container inventory, int index, int x, int y) {
+            // spotless:off
+            //? if >=26.4 {
             super(inventory, index, x, y, Slot.Section.CONTAINER);
+            //?} else {
+            /*super(inventory, index, x, y);
+            *///?}
+            // spotless:on
         }
 
         @Override
@@ -245,17 +257,30 @@ public class SpeedrunnerSelectorGui {
             int headerOffset = 36;
             for (int row = 0; row < 3; ++row) {
                 for (int col = 0; col < 9; ++col) {
+                    // spotless:off
+                    //? if >=26.4 {
                     this.addSlot(new Slot(
                             player.getInventory(),
                             col + row * 9 + 9,
                             8 + col * 18,
                             103 + row * 18 + headerOffset,
                             Slot.Section.INVENTORY));
+                    //?} else {
+                    /*this.addSlot(new Slot(
+                            player.getInventory(), col + row * 9 + 9, 8 + col * 18, 103 + row * 18 + headerOffset));
+                    *///?}
+                    // spotless:on
                 }
             }
             for (int col = 0; col < 9; ++col) {
+                // spotless:off
+                //? if >=26.4 {
                 this.addSlot(
                         new Slot(player.getInventory(), col, 8 + col * 18, 161 + headerOffset, Slot.Section.HOTBAR));
+                //?} else {
+                /*this.addSlot(new Slot(player.getInventory(), col, 8 + col * 18, 161 + headerOffset));
+                *///?}
+                // spotless:on
             }
         }
 

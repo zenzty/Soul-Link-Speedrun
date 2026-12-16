@@ -17,7 +17,13 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(PlayerSpawnFinder.class)
 public abstract class PlayerSpawnFinderMixin {
 
+    // spotless:off
+    //? if >=26.2 {
     @Inject(method = "getLevelRespawnPos", at = @At("HEAD"), cancellable = true)
+    //?} else {
+    /*@Inject(method = "getOverworldRespawnPos", at = @At("HEAD"), cancellable = true)
+    *///?}
+    // spotless:on
     private static void skipRespawnLookupDuringShutdown(
             ServerLevel level, int x, int z, CallbackInfoReturnable<BlockPos> cir) {
         if (!level.getServer().isRunning()) {
