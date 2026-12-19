@@ -2,10 +2,16 @@ package net.zenzty.soullink.server.inventory;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.inventory.InventoryMenu;
+import net.minecraft.world.inventory.RemoteSlot;
 import net.minecraft.world.item.ItemStack;
 import net.zenzty.soullink.SoulLink;
+import net.zenzty.soullink.mixin.interaction.ServerPlayerGameModeAccessor;
+import net.zenzty.soullink.mixin.ui.RemoteSlotSynchronizedAccessor;
 import net.zenzty.soullink.server.manhunt.ManhuntManager;
 import net.zenzty.soullink.server.run.RunManager;
 import net.zenzty.soullink.server.settings.Settings;
@@ -244,5 +250,51 @@ public class SharedInventoryHandler {
         } finally {
             isSyncing = false;
         }
+    }
+
+    /**
+     * Defers sending a held hotbar slot update while the player is actively breaking a block if
+     * only the tool's durability changed. The server inventory stays authoritative and the deferred
+     * update is sent on the next tick after mining stops or the player switches slots.
+     */
+    public static boolean shouldDeferMainHandSlotSync(
+            ServerPlayer player, int menuSlotIndex, RemoteSlot remoteSlot, ItemStack serverStack) {
+        if (player == null || player.isRemoved() || !player.isAlive() || !shouldParticipate(player)) {
+            return false;
+        }
+        if (menuSlotIndex
+                != InventoryMenu.USE_ROW_SLOT_START + player.getInventory().getSelectedSlot()) {
+            return false;
+        }
+        if (!((ServerPlayerGameModeAccessor) player.gameMode).isDestroyingBlock()) {
+            return false;
+        }
+        if (!(remoteSlot instanceof RemoteSlot.Synchronized synced)) {
+            return false;
+        }
+        ItemStack clientStack = ((RemoteSlotSynchronizedAccessor) synced).getRemoteStack();
+        return isOnlyDurabilityChange(clientStack, serverStack);
+    }
+
+    static boolean isOnlyDurabilityChange(ItemStack clientStack, ItemStack serverStack) {
+        if (clientStack == null || serverStack == null || clientStack.isEmpty() || serverStack.isEmpty()) {
+            return false;
+        }
+        if (!ItemStack.isSameItem(clientStack, serverStack) || clientStack.getCount() != serverStack.getCount()) {
+            return false;
+        }
+        if (!clientStack.isDamageableItem() || !serverStack.isDamageableItem()) {
+            return false;
+        }
+        if (Objects.equals(clientStack.get(DataComponents.DAMAGE), serverStack.get(DataComponents.DAMAGE))) {
+            return false;
+        }
+        ItemStack normalized = serverStack.copy();
+        if (clientStack.has(DataComponents.DAMAGE)) {
+            normalized.set(DataComponents.DAMAGE, clientStack.get(DataComponents.DAMAGE));
+        } else {
+            normalized.remove(DataComponents.DAMAGE);
+        }
+        return ItemStack.isSameItemSameComponents(clientStack, normalized);
     }
 }
