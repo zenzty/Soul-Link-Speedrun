@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.5.2] - 2026-12-19
+
+### Fixed
+
+- Fixed mining progress resetting in Synced Inventory mode when another player damages a shared tool (#57).
+
 ## [1.5.1+26.4] - 2026-12-17
 
 ### Fixed
