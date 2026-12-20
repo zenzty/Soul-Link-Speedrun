@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.5.3] - 2026-12-20
+
+### Fixed
+
+- Fixed clocks and compasses spinning randomly in temporary overworlds.
+
 ## [1.5.2] - 2026-12-19
 
 ### Fixed
