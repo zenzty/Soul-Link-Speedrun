@@ -120,6 +120,10 @@ public class RunManager {
         return instance;
     }
 
+    public static RunManager getInstanceOrNull() {
+        return instance;
+    }
+
     public static synchronized void cleanup() {
         RunManager currentInstance = instance;
         if (currentInstance != null) {
@@ -231,6 +235,7 @@ public class RunManager {
 
         Settings.getInstance().applyPendingSettings();
         SettingsPersistence.save(server);
+        worldService.applyCurrentDifficulty();
         runManhuntMode = Settings.getInstance().isManhuntMode();
         runHalfHeartMode = Settings.getInstance().isHalfHeartMode();
         SharedStatsHandler.reset();

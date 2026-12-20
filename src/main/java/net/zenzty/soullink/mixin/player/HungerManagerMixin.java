@@ -30,13 +30,26 @@ public abstract class HungerManagerMixin {
 
     @Unique private boolean hungerBaselineReady;
 
+    @Unique private ServerPlayer ownerPlayer;
+
     @Inject(method = "tick", at = @At("HEAD"))
     private void captureHungerBaseline(ServerPlayer player, CallbackInfo ci) {
+        this.ownerPlayer = player;
         if (!this.hungerBaselineReady) {
             this.previousFoodLevel = this.foodLevel;
             this.previousSaturation = this.saturationLevel;
             this.hungerBaselineReady = true;
         }
+    }
+
+    @Inject(method = "add", at = @At("TAIL"))
+    private void afterAdd(int food, float saturation, CallbackInfo ci) {
+        if (this.ownerPlayer == null || this.ownerPlayer.isRemoved() || SharedStatsHandler.isSyncing()) {
+            return;
+        }
+        SharedStatsHandler.onPlayerHungerChanged(this.ownerPlayer, this.foodLevel, this.saturationLevel);
+        this.previousFoodLevel = this.foodLevel;
+        this.previousSaturation = this.saturationLevel;
     }
 
     /**
@@ -55,7 +68,7 @@ public abstract class HungerManagerMixin {
             return;
         }
 
-        RunManager runManager = RunManager.getInstance();
+        RunManager runManager = RunManager.getInstanceOrNull();
         if (runManager == null || !runManager.isRunActive()) {
             previousFoodLevel = this.foodLevel;
             previousSaturation = this.saturationLevel;

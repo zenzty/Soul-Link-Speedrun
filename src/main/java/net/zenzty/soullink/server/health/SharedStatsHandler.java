@@ -4,11 +4,17 @@ import java.util.List;
 import java.util.Locale;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.ai.attributes.AttributeInstance;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.zenzty.soullink.SoulLink;
+import net.zenzty.soullink.common.SoulLinkConstants;
 import net.zenzty.soullink.server.manhunt.ManhuntManager;
 import net.zenzty.soullink.server.run.RunManager;
 import net.zenzty.soullink.server.settings.Settings;
@@ -18,6 +24,9 @@ import net.zenzty.soullink.server.settings.Settings;
  * mechanic where all players share the same vital stats. In Manhunt mode, only Runners participate.
  */
 public class SharedStatsHandler {
+
+    private static final Identifier SHARED_ABSORPTION_MODIFIER_ID =
+            Identifier.fromNamespaceAndPath(SoulLinkConstants.MOD_ID, "shared_absorption");
 
     // Master stat values
     private static volatile float sharedHealth = 20.0f;
@@ -45,13 +54,9 @@ public class SharedStatsHandler {
      * Gets the current max health based on settings.
      */
     private static float getMaxHealth() {
-        try {
-            RunManager runManager = RunManager.getInstance();
-            if (runManager.isRunActive()) {
-                return runManager.isHalfHeartRun() ? 1.0f : 20.0f;
-            }
-        } catch (IllegalStateException ignored) {
-            // Fall back to configured settings when RunManager is not initialized
+        RunManager runManager = RunManager.getInstanceOrNull();
+        if (runManager != null && runManager.isRunActive()) {
+            return runManager.isHalfHeartRun() ? 1.0f : 20.0f;
         }
         return Settings.getInstance().isHalfHeartMode() ? 1.0f : 20.0f;
     }
@@ -65,13 +70,8 @@ public class SharedStatsHandler {
      * @return true if the player should share health, hunger, and related stats
      */
     private static boolean shouldParticipateInSoulLink(ServerPlayer player) {
-        RunManager runManager;
-        try {
-            runManager = RunManager.getInstance();
-        } catch (IllegalStateException e) {
-            return false;
-        }
-        if (!runManager.isRunActive()) return false;
+        RunManager runManager = RunManager.getInstanceOrNull();
+        if (runManager == null || !runManager.isRunActive()) return false;
         if (!runManager.isManhuntRun()) return true;
         return ManhuntManager.getInstance().isSpeedrunner(player);
     }
@@ -127,7 +127,7 @@ public class SharedStatsHandler {
         isSyncing = true;
         try {
             player.setHealth(sharedHealth);
-            player.setAbsorptionAmount(sharedAbsorption);
+            applyAbsorption(player, sharedAbsorption);
             player.getFoodData().setFoodLevel(sharedHunger);
             player.getFoodData().setSaturation(sharedSaturation);
             SoulLink.LOGGER.debug(
@@ -162,7 +162,7 @@ public class SharedStatsHandler {
         if (isSyncing) return;
         if (!shouldParticipateInSoulLink(damagedPlayer)) return;
 
-        RunManager runManager = RunManager.getInstance();
+        RunManager runManager = RunManager.getInstanceOrNull();
         if (runManager == null || !runManager.isRunActive()) return;
 
         ServerLevel playerWorld = getPlayerWorld(damagedPlayer);
@@ -264,7 +264,8 @@ public class SharedStatsHandler {
      * accumulator.
      */
     private static void handlePeriodicDamage(ServerPlayer damagedPlayer, float damageAmount) {
-        RunManager runManager = RunManager.getInstance();
+        RunManager runManager = RunManager.getInstanceOrNull();
+        if (runManager == null) return;
         MinecraftServer server = runManager.getServer();
         if (server == null) return;
 
@@ -330,7 +331,7 @@ public class SharedStatsHandler {
         if (isSyncing) return;
         if (!shouldParticipateInSoulLink(healedPlayer)) return;
 
-        RunManager runManager = RunManager.getInstance();
+        RunManager runManager = RunManager.getInstanceOrNull();
         if (runManager == null || !runManager.isRunActive()) return;
 
         ServerLevel playerWorld = getPlayerWorld(healedPlayer);
@@ -381,7 +382,7 @@ public class SharedStatsHandler {
         if (isSyncing) return;
         if (!shouldParticipateInSoulLink(regenPlayer)) return;
 
-        RunManager runManager = RunManager.getInstance();
+        RunManager runManager = RunManager.getInstanceOrNull();
         if (runManager == null || !runManager.isRunActive()) return;
 
         ServerLevel playerWorld = getPlayerWorld(regenPlayer);
@@ -462,7 +463,7 @@ public class SharedStatsHandler {
         if (isSyncing) return;
         if (!shouldParticipateInSoulLink(changedPlayer)) return;
 
-        RunManager runManager = RunManager.getInstance();
+        RunManager runManager = RunManager.getInstanceOrNull();
         if (runManager == null || !runManager.isRunActive()) return;
 
         ServerLevel playerWorld = getPlayerWorld(changedPlayer);
@@ -480,6 +481,8 @@ public class SharedStatsHandler {
             MinecraftServer server = runManager.getServer();
             if (server == null) return;
 
+            applyAbsorption(changedPlayer, sharedAbsorption);
+
             for (ServerPlayer player : server.getPlayerList().getPlayers()) {
                 if (player == changedPlayer) continue;
                 if (!shouldParticipateInSoulLink(player)) continue;
@@ -489,7 +492,7 @@ public class SharedStatsHandler {
 
                 if (!runManager.isTemporaryWorld(otherWorld.dimension())) continue;
 
-                player.setAbsorptionAmount(sharedAbsorption);
+                applyAbsorption(player, sharedAbsorption);
             }
 
             SoulLink.LOGGER.debug(
@@ -513,7 +516,7 @@ public class SharedStatsHandler {
         if (isSyncing) return;
         if (!shouldParticipateInSoulLink(regenPlayer)) return;
 
-        RunManager runManager = RunManager.getInstance();
+        RunManager runManager = RunManager.getInstanceOrNull();
         if (runManager == null || !runManager.isRunActive()) return;
 
         ServerLevel playerWorld = getPlayerWorld(regenPlayer);
@@ -597,7 +600,7 @@ public class SharedStatsHandler {
         if (isSyncing) return;
         if (!shouldParticipateInSoulLink(player)) return;
 
-        RunManager runManager = RunManager.getInstance();
+        RunManager runManager = RunManager.getInstanceOrNull();
         if (runManager == null || !runManager.isRunActive()) return;
 
         ServerLevel playerWorld = getPlayerWorld(player);
@@ -650,7 +653,7 @@ public class SharedStatsHandler {
         if (isSyncing) return;
         if (!shouldParticipateInSoulLink(drainPlayer)) return;
 
-        RunManager runManager = RunManager.getInstance();
+        RunManager runManager = RunManager.getInstanceOrNull();
         if (runManager == null || !runManager.isRunActive()) return;
 
         ServerLevel playerWorld = getPlayerWorld(drainPlayer);
@@ -727,7 +730,7 @@ public class SharedStatsHandler {
     public static void tickSync(MinecraftServer server) {
         if (isSyncing) return;
 
-        RunManager runManager = RunManager.getInstance();
+        RunManager runManager = RunManager.getInstanceOrNull();
         if (runManager == null || !runManager.isRunActive()) return;
 
         // Only run every 20 ticks (1 second)
@@ -751,7 +754,7 @@ public class SharedStatsHandler {
                     player.setHealth(sharedHealth);
                 }
                 if (Math.abs(playerAbsorption - sharedAbsorption) > 0.5f) {
-                    player.setAbsorptionAmount(sharedAbsorption);
+                    applyAbsorption(player, sharedAbsorption);
                 }
                 if (playerFood != sharedHunger) {
                     player.getFoodData().setFoodLevel(sharedHunger);
@@ -763,6 +766,68 @@ public class SharedStatsHandler {
         } finally {
             isSyncing = false;
         }
+    }
+
+    public static void clearSharedAbsorptionModifier(ServerPlayer player) {
+        AttributeInstance maxAbsorption = player.getAttribute(Attributes.MAX_ABSORPTION);
+        if (maxAbsorption != null) {
+            maxAbsorption.removeModifier(SHARED_ABSORPTION_MODIFIER_ID);
+        }
+    }
+
+    public static void onPlayerDisconnected(ServerPlayer disconnectedPlayer) {
+        clearSharedAbsorptionModifier(disconnectedPlayer);
+        if (sharedAbsorption <= 0.0f) {
+            return;
+        }
+        RunManager runManager = RunManager.getInstanceOrNull();
+        if (runManager == null || !runManager.isRunActive()) {
+            return;
+        }
+        MinecraftServer server = runManager.getServer();
+        if (server == null) {
+            return;
+        }
+        int remainingRunners = 0;
+        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+            if (player == disconnectedPlayer || !shouldParticipateInSoulLink(player)) continue;
+            ServerLevel world = getPlayerWorld(player);
+            if (world == null || !runManager.isTemporaryWorld(world.dimension())) continue;
+            remainingRunners++;
+            if (player.hasEffect(MobEffects.ABSORPTION)) {
+                return;
+            }
+        }
+        if (remainingRunners == 0) {
+            return;
+        }
+        isSyncing = true;
+        try {
+            sharedAbsorption = 0.0f;
+            for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+                if (player == disconnectedPlayer || !shouldParticipateInSoulLink(player)) continue;
+                ServerLevel world = getPlayerWorld(player);
+                if (world == null || !runManager.isTemporaryWorld(world.dimension())) continue;
+                applyAbsorption(player, 0.0f);
+            }
+        } finally {
+            isSyncing = false;
+        }
+    }
+
+    private static void applyAbsorption(ServerPlayer player, float absorption) {
+        AttributeInstance maxAbsorption = player.getAttribute(Attributes.MAX_ABSORPTION);
+        if (maxAbsorption != null) {
+            maxAbsorption.removeModifier(SHARED_ABSORPTION_MODIFIER_ID);
+            if (absorption > 0.0f) {
+                double deficit = absorption - maxAbsorption.getValue();
+                if (deficit > 0.0) {
+                    maxAbsorption.addOrUpdateTransientModifier(new AttributeModifier(
+                            SHARED_ABSORPTION_MODIFIER_ID, deficit, AttributeModifier.Operation.ADD_VALUE));
+                }
+            }
+        }
+        player.setAbsorptionAmount(absorption);
     }
 
     /**
@@ -823,7 +888,7 @@ public class SharedStatsHandler {
             return;
         }
 
-        RunManager runManager = RunManager.getInstance();
+        RunManager runManager = RunManager.getInstanceOrNull();
         if (runManager == null || !runManager.isRunActive()) {
             sharedHealth = clampedHealth;
             return;

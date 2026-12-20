@@ -4,7 +4,9 @@ import java.io.IOException;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.List;
 import java.util.Random;
 import java.util.UUID;
 import java.util.stream.Stream;
@@ -36,6 +38,7 @@ public class WorldService {
     private RuntimeLevelHandle overworldHandle;
     private RuntimeLevelHandle netherHandle;
     private RuntimeLevelHandle endHandle;
+    private List<RuntimeLevelConfig> activeConfigs = List.of();
 
     private RuntimeLevelHandle oldOverworldHandle;
     private RuntimeLevelHandle oldNetherHandle;
@@ -64,6 +67,7 @@ public class WorldService {
 
     private PooledRun openRunWorlds(UUID runId, long seed) {
         Difficulty serverDifficulty = Settings.getInstance().getDifficulty();
+        List<RuntimeLevelConfig> configs = new ArrayList<>(3);
 
         ServerLevel vanillaOverworld = server.overworld();
         RuntimeLevelConfig overworldConfig = new RuntimeLevelConfig()
@@ -73,6 +77,7 @@ public class WorldService {
                 .setGameRule(GameRules.ADVANCE_TIME, true)
                 .setSeed(seed)
                 .setGenerator(vanillaOverworld.getChunkSource().getGenerator());
+        configs.add(overworldConfig);
         RuntimeLevelHandle overworld =
                 fantasy.getOrOpenPersistentLevel(dimensionId(runId, OVERWORLD_PREFIX), overworldConfig);
 
@@ -84,6 +89,7 @@ public class WorldService {
                     .setDifficulty(serverDifficulty)
                     .setSeed(seed)
                     .setGenerator(vanillaNether.getChunkSource().getGenerator());
+            configs.add(netherConfig);
             nether = fantasy.getOrOpenPersistentLevel(dimensionId(runId, NETHER_PREFIX), netherConfig);
         }
 
@@ -95,10 +101,11 @@ public class WorldService {
                     .setDifficulty(serverDifficulty)
                     .setSeed(seed)
                     .setGenerator(vanillaEnd.getChunkSource().getGenerator());
+            configs.add(endConfig);
             end = fantasy.getOrOpenPersistentLevel(dimensionId(runId, END_PREFIX), endConfig);
         }
 
-        return new PooledRun(runId, overworld, nether, end, seed, null);
+        return new PooledRun(runId, overworld, nether, end, List.copyOf(configs), seed, null);
     }
 
     private static Identifier dimensionId(UUID runId, String prefix) {
@@ -112,8 +119,17 @@ public class WorldService {
         this.overworldHandle = run.overworld();
         this.netherHandle = run.nether();
         this.endHandle = run.end();
+        this.activeConfigs = run.configs();
         this.currentSeed = run.seed();
         this.currentRunId = run.runId();
+        applyCurrentDifficulty();
+    }
+
+    public void applyCurrentDifficulty() {
+        Difficulty difficulty = Settings.getInstance().getDifficulty();
+        for (RuntimeLevelConfig config : activeConfigs) {
+            config.setDifficulty(difficulty);
+        }
     }
 
     /**
@@ -147,6 +163,7 @@ public class WorldService {
         overworldHandle = null;
         netherHandle = null;
         endHandle = null;
+        activeConfigs = List.of();
         oldRunId = currentRunId;
         currentRunId = null;
     }
@@ -155,6 +172,7 @@ public class WorldService {
         overworldHandle = null;
         netherHandle = null;
         endHandle = null;
+        activeConfigs = List.of();
     }
 
     public void detachOldWorlds() {
@@ -200,6 +218,7 @@ public class WorldService {
             overworldHandle = null;
             netherHandle = null;
             endHandle = null;
+            activeConfigs = List.of();
             currentRunId = null;
         }
     }

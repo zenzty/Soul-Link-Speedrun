@@ -195,6 +195,7 @@ public class EventRegistry {
 
             if (runManager.isRunActive() || runManager.isGameOver()) {
                 runManager.rememberPlayerOnDisconnect(player);
+                SharedStatsHandler.onPlayerDisconnected(player);
                 SoulLink.LOGGER.info(
                         "Player {} disconnected during active run",
                         player.getName().getString());

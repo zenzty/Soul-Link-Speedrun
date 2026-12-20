@@ -27,12 +27,12 @@ public abstract class AbsorptionMixin {
         }
 
         // Only sync if run is active and not already syncing
-        RunManager runManager = RunManager.getInstance();
+        RunManager runManager = RunManager.getInstanceOrNull();
         if (runManager == null || !runManager.isRunActive() || SharedStatsHandler.isSyncing()) {
             return;
         }
 
         // Sync the absorption change
-        SharedStatsHandler.onAbsorptionChanged(player, amount);
+        SharedStatsHandler.onAbsorptionChanged(player, player.getAbsorptionAmount());
     }
 }

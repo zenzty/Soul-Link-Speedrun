@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.5.4] - 2026-12-20
+
+### Fixed
+
+- Fixed Golden Apple absorption hearts not syncing to teammates when Shared Potions is disabled.
+- Fixed eating food occasionally reverting hunger or saturation right after eating.
+- Fixed queued `/chaos` difficulty changes not applying to pre-generated pooled worlds on the next run.
+
 ## [1.5.3] - 2026-12-20
 
 ### Fixed

@@ -153,6 +153,8 @@ public class PlayerTeleportService {
     private void resetPlayer(ServerPlayer player) {
         player.getInventory().clearContent();
         player.removeAllEffects();
+        SharedStatsHandler.clearSharedAbsorptionModifier(player);
+        player.setAbsorptionAmount(0.0f);
         player.setExperienceLevels(0);
         player.setExperiencePoints(0);
 
