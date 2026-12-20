@@ -235,6 +235,7 @@ public class RunManager {
 
         Settings.getInstance().applyPendingSettings();
         SettingsPersistence.save(server);
+        worldService.applyCurrentDifficulty();
         runManhuntMode = Settings.getInstance().isManhuntMode();
         runHalfHeartMode = Settings.getInstance().isHalfHeartMode();
         SharedStatsHandler.reset();
