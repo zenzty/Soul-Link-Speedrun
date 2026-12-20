@@ -26,7 +26,7 @@ import xyz.nucleoid.fantasy.RuntimeLevelHandle;
 
 public class WorldService {
 
-    private static final String OVERWORLD_PREFIX = "run_ow_";
+    public static final String OVERWORLD_PREFIX = "run_ow_";
     private static final String NETHER_PREFIX = "run_nether_";
     private static final String END_PREFIX = "run_end_";
 

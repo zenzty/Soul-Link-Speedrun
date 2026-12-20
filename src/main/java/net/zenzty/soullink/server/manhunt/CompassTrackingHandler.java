@@ -22,6 +22,7 @@ import net.minecraft.world.item.component.ItemLore;
 import net.minecraft.world.item.component.LodestoneTracker;
 import net.minecraft.world.level.Level;
 import net.zenzty.soullink.SoulLink;
+import net.zenzty.soullink.server.run.ClientDimensionAlias;
 
 /**
  * Handles compass tracking for hunters in Manhunt mode. Hunters right-click their compass to cycle
@@ -191,7 +192,8 @@ public class CompassTrackingHandler {
             ItemStack stack = hunter.getInventory().getItem(i);
             if (stack.is(Items.COMPASS)) {
                 if (targetPos != null) {
-                    LodestoneTracker tracker = new LodestoneTracker(Optional.of(targetPos), false);
+                    GlobalPos clientTargetPos = ClientDimensionAlias.remapGlobalPos(targetPos);
+                    LodestoneTracker tracker = new LodestoneTracker(Optional.of(clientTargetPos), false);
                     stack.set(DataComponents.LODESTONE_TRACKER, tracker);
                 } else {
                     stack.remove(DataComponents.LODESTONE_TRACKER);
