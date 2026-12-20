@@ -120,6 +120,10 @@ public class RunManager {
         return instance;
     }
 
+    public static RunManager getInstanceOrNull() {
+        return instance;
+    }
+
     public static synchronized void cleanup() {
         RunManager currentInstance = instance;
         if (currentInstance != null) {
