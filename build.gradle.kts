@@ -6,7 +6,9 @@ plugins {
 	id("me.modmuss50.mod-publish-plugin")
 }
 
-val rawModVersion = providers.gradleProperty("mod_version").get().removePrefix("v")
+val rawModVersion = rootProject.extra["releaseVersion"].toString()
+val releaseChannel = rootProject.extra["releaseChannel"].toString()
+val releaseChangelog = rootProject.extra["releaseChangelog"].toString()
 val mcVersion = property("minecraft_version").toString()
 val loaderVersion = property("loader_version").toString()
 val minecraftRange = property("minecraft_range").toString()
@@ -35,8 +37,6 @@ dependencies {
 	minecraft("com.mojang:minecraft:$mcVersion")
 	implementation("net.fabricmc:fabric-loader:$loaderVersion")
 	implementation("net.fabricmc.fabric-api:fabric-api:$fabricApiVersion")
-
-	// Fantasy
 	implementation(include("xyz.nucleoid:fantasy:$fantasyVersion")!!)
 }
 
@@ -72,7 +72,6 @@ tasks.named<Jar>("jar") {
 	}
 }
 
-// Spotless and Checkstyle
 checkstyle {
 	toolVersion = property("checkstyle_version").toString()
 	configFile = rootProject.file("checkstyle.xml")
@@ -83,41 +82,12 @@ tasks.named<Checkstyle>("checkstyleMain") {
 	source = sourceSets.main.get().allJava
 }
 
-val buildAndCollect = tasks.register<Copy>("buildAndCollect") {
-	group = "build"
-	description = "Builds this version and copies the output jar to root build/libs."
-	dependsOn(tasks.named("build"))
-	from(tasks.named<Jar>("jar").flatMap { it.archiveFile })
-	into(rootProject.layout.buildDirectory.dir("libs"))
-}
-
 publishMods {
 	file.set(tasks.named<Jar>("jar").flatMap { it.archiveFile })
 	displayName.set("Soul Link Speedrun v$rawModVersion+$mcVersion")
 	version.set("$rawModVersion+$mcVersion")
-	changelog.set(providers.environmentVariable("RELEASE_CHANGELOG").orElse("No changelog provided."))
-	type.set(
-		providers.environmentVariable("RELEASE_TYPE")
-			.map { value ->
-				val normalized = value.trim().uppercase()
-				if (normalized.isEmpty() || normalized == "AUTO") {
-					when {
-						rawModVersion.contains("alpha", ignoreCase = true) -> ReleaseType.ALPHA
-						rawModVersion.contains("beta", ignoreCase = true) -> ReleaseType.BETA
-						else -> ReleaseType.STABLE
-					}
-				} else {
-					ReleaseType.valueOf(normalized)
-				}
-			}
-			.orElse(
-				when {
-					rawModVersion.contains("alpha", ignoreCase = true) -> ReleaseType.ALPHA
-					rawModVersion.contains("beta", ignoreCase = true) -> ReleaseType.BETA
-					else -> ReleaseType.STABLE
-				}
-			)
-	)
+	changelog.set(releaseChangelog)
+	type.set(ReleaseType.valueOf(releaseChannel))
 	modLoaders.add("fabric")
 	dryRun.set(providers.gradleProperty("publishDryRun").map { it.toBoolean() }.orElse(false))
 
