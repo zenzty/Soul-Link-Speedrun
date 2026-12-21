@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.5.6] - 2026-12-21
+
+### Fixed
+
+- Fixed End gateways spawned after defeating the Ender Dragon in the run End failing to teleport players or ender pearls.
+
 ## [1.5.5] - 2026-12-21
 
 ### Fixed

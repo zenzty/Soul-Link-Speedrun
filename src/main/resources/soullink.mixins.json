@@ -15,6 +15,7 @@
 		"item.LodestoneTrackerMixin",
 		"interaction.NetherPortalMixin",
 		"interaction.EndPortalMixin",
+		"interaction.TheEndGatewayBlockEntityMixin",
 		"interaction.FlintAndSteelMixin",
 		"interaction.FireChargeItemMixin",
 		"interaction.FireBlockMixin",
