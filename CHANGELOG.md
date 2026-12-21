@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.5.5] - 2026-12-21
+
+### Fixed
+
+- Fixed phantoms, pillager patrols, village cats, zombie sieges, and wandering traders never spawning in run overworlds.
+- Fixed Totems of Undying duplicating in Synced Inventory mode when used.
+- Fixed Nether portals lighting and teleporting players out of the run from the run End.
+- Fixed the End exit portal dropping players near `0, 0` instead of their bed, respawn anchor, or the run's spawn.
+
 ## [1.5.4] - 2026-12-20
 
 ### Fixed

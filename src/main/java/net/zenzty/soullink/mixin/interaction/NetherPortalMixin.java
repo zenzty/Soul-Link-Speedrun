@@ -56,6 +56,7 @@ public abstract class NetherPortalMixin {
         ResourceKey<Level> tempNether = runManager.getTemporaryNetherKey();
 
         if (tempOverworld == null || tempNether == null) {
+            cir.setReturnValue(null);
             return;
         }
 
@@ -68,6 +69,7 @@ public abstract class NetherPortalMixin {
         }
 
         if (destinationWorld == null) {
+            cir.setReturnValue(null);
             return;
         }
 
