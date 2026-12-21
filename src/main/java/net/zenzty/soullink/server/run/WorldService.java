@@ -15,12 +15,18 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Difficulty;
+import net.minecraft.world.entity.ai.village.VillageSiege;
+import net.minecraft.world.entity.npc.CatSpawner;
+import net.minecraft.world.entity.npc.wanderingtrader.WanderingTraderSpawner;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.dimension.BuiltinDimensionTypes;
 import net.minecraft.world.level.gamerules.GameRules;
+import net.minecraft.world.level.levelgen.PatrolSpawner;
+import net.minecraft.world.level.levelgen.PhantomSpawner;
 import net.minecraft.world.level.storage.LevelResource;
 import net.zenzty.soullink.SoulLink;
 import net.zenzty.soullink.common.SoulLinkConstants;
+import net.zenzty.soullink.mixin.server.ServerWorldAccessor;
 import net.zenzty.soullink.server.settings.Settings;
 import xyz.nucleoid.fantasy.Fantasy;
 import xyz.nucleoid.fantasy.RuntimeLevelConfig;
@@ -80,6 +86,7 @@ public class WorldService {
         configs.add(overworldConfig);
         RuntimeLevelHandle overworld =
                 fantasy.getOrOpenPersistentLevel(dimensionId(runId, OVERWORLD_PREFIX), overworldConfig);
+        addVanillaOverworldSpawners(overworld.asLevel());
 
         ServerLevel vanillaNether = server.getLevel(Level.NETHER);
         RuntimeLevelHandle nether = null;
@@ -106,6 +113,16 @@ public class WorldService {
         }
 
         return new PooledRun(runId, overworld, nether, end, List.copyOf(configs), seed, null);
+    }
+
+    private static void addVanillaOverworldSpawners(ServerLevel overworld) {
+        ((ServerWorldAccessor) overworld)
+                .setCustomSpawners(List.of(
+                        new PhantomSpawner(),
+                        new PatrolSpawner(),
+                        new CatSpawner(),
+                        new VillageSiege(),
+                        new WanderingTraderSpawner(overworld.getDataStorage())));
     }
 
     private static Identifier dimensionId(UUID runId, String prefix) {

@@ -1,6 +1,8 @@
 package net.zenzty.soullink.mixin.server;
 
+import java.util.List;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.CustomSpawner;
 import net.minecraft.world.level.dimension.end.EnderDragonFight;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Mutable;
@@ -19,4 +21,11 @@ public interface ServerWorldAccessor {
     @Mutable
     @Accessor("dragonFight")
     void setEnderDragonFight(EnderDragonFight fight);
+
+    @Accessor("customSpawners")
+    List<CustomSpawner> getCustomSpawners();
+
+    @Mutable
+    @Accessor("customSpawners")
+    void setCustomSpawners(List<CustomSpawner> spawners);
 }
