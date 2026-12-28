@@ -28,7 +28,14 @@ public abstract class SpectatorInteractionMixin {
      * the spectator check; all logic runs in the ScreenHandler. Packet sync must originate from the
      * ScreenHandler to keep revision counters correct.
      */
-    @Inject(method = "handleContainerClick", at = @At("HEAD"), cancellable = true)
+    @Inject(
+            method = "handleContainerClick",
+            at =
+                    @At(
+                            value = "INVOKE",
+                            target = "Lnet/minecraft/server/level/ServerPlayer;resetLastActionTime()V",
+                            shift = At.Shift.AFTER),
+            cancellable = true)
     private void onClickSlotSpectator(ServerboundContainerClickPacket packet, CallbackInfo ci) {
         // Only process if player is in spectator mode
         if (player.gameMode.getGameModeForPlayer() != GameType.SPECTATOR) {

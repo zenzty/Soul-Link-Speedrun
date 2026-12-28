@@ -18,10 +18,12 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.item.component.ItemLore;
 import net.minecraft.world.item.component.LodestoneTracker;
 import net.minecraft.world.level.Level;
 import net.zenzty.soullink.SoulLink;
+import net.zenzty.soullink.server.i18n.Translations;
 import net.zenzty.soullink.server.run.ClientDimensionAlias;
 
 /**
@@ -34,6 +36,8 @@ public class CompassTrackingHandler {
     private static final int UPDATE_INTERVAL_TICKS = 20;
     /** Ticks to suppress the timer on the action bar after a compass tracking message (3 seconds). */
     private static final int COMPASS_MESSAGE_TICKS = 60;
+
+    private static final String TRACKER_TAG = "soullink_tracker";
 
     private static int tickCounter = 0;
 
@@ -121,7 +125,8 @@ public class CompassTrackingHandler {
         }
 
         if (runners.isEmpty()) {
-            hunter.sendOverlayMessage(Component.literal("No runners to track!").withStyle(ChatFormatting.RED));
+            hunter.sendOverlayMessage(
+                    Translations.component(hunter, ChatFormatting.RED, "soullink.manhunt.compass.no_runners"));
             markCompassMessageShown(hunter.getUUID(), server);
             return;
         }
@@ -147,13 +152,13 @@ public class CompassTrackingHandler {
         ResourceKey<Level> targetDimension = newTarget.level().dimension();
 
         if (hunterDimension.equals(targetDimension)) {
-            hunter.sendOverlayMessage(Component.literal("Now tracking: ")
-                    .withStyle(ChatFormatting.GRAY)
-                    .append(Component.literal(newTarget.getName().getString())
-                            .withStyle(ChatFormatting.RED, ChatFormatting.BOLD)));
+            Component targetComp = Component.literal(newTarget.getName().getString())
+                    .withStyle(ChatFormatting.RED, ChatFormatting.BOLD);
+            hunter.sendOverlayMessage(Translations.component(
+                    hunter, ChatFormatting.GRAY, "soullink.manhunt.compass.tracking", targetComp));
         } else {
-            hunter.sendOverlayMessage(Component.literal("Target in another dimension - showing last location")
-                    .withStyle(ChatFormatting.YELLOW));
+            hunter.sendOverlayMessage(
+                    Translations.component(hunter, ChatFormatting.YELLOW, "soullink.manhunt.compass.other_dimension"));
         }
         markCompassMessageShown(hunter.getUUID(), server);
 
@@ -207,17 +212,50 @@ public class CompassTrackingHandler {
      */
     public static void giveTrackingCompass(ServerPlayer hunter) {
         ItemStack compass = new ItemStack(Items.COMPASS);
-        compass.set(
-                DataComponents.CUSTOM_NAME,
-                Component.literal("Runner Tracker")
-                        .setStyle(Style.EMPTY.applyFormat(ChatFormatting.RED).withItalic(false)));
-        compass.set(
-                DataComponents.LORE,
-                new ItemLore(List.of(Component.literal("Right Click to swap target")
-                        .setStyle(Style.EMPTY.applyFormat(ChatFormatting.GRAY).withItalic(false)))));
+        CustomData.update(DataComponents.CUSTOM_DATA, compass, tag -> tag.putBoolean(TRACKER_TAG, true));
+        applyCompassMetadata(compass, Translations.resolveLocale(hunter));
         hunter.getInventory().add(compass);
         SoulLink.LOGGER.info(
                 "Gave tracking compass to hunter {}", hunter.getName().getString());
+    }
+
+    public static void refreshTrackingCompass(ServerPlayer hunter) {
+        if (hunter == null) {
+            return;
+        }
+        refreshTrackingCompass(hunter, Translations.resolveLocale(hunter));
+    }
+
+    public static void refreshTrackingCompass(ServerPlayer hunter, String locale) {
+        if (hunter == null || !ManhuntManager.getInstance().isHunter(hunter)) {
+            return;
+        }
+        for (int i = 0; i < hunter.getInventory().getContainerSize(); i++) {
+            ItemStack stack = hunter.getInventory().getItem(i);
+            if (isTrackingCompass(stack)) {
+                applyCompassMetadata(stack, locale);
+            }
+        }
+    }
+
+    private static boolean isTrackingCompass(ItemStack stack) {
+        if (!stack.is(Items.COMPASS)) {
+            return false;
+        }
+        CustomData data = stack.get(DataComponents.CUSTOM_DATA);
+        return data != null && data.copyTag().getBooleanOr(TRACKER_TAG, false);
+    }
+
+    private static void applyCompassMetadata(ItemStack compass, String locale) {
+        compass.set(
+                DataComponents.ITEM_NAME,
+                Translations.component(locale, ChatFormatting.RED, "soullink.manhunt.compass.name"));
+        compass.set(
+                DataComponents.LORE,
+                new ItemLore(List.of(Translations.component(
+                        locale,
+                        Style.EMPTY.applyFormat(ChatFormatting.GRAY).withItalic(false),
+                        "soullink.manhunt.compass.lore"))));
     }
 
     /**

@@ -37,6 +37,7 @@ import net.zenzty.soullink.mixin.server.RaidAccessor;
 import net.zenzty.soullink.mixin.server.RaidManagerAccessor;
 import net.zenzty.soullink.server.event.EventRegistry;
 import net.zenzty.soullink.server.health.SharedStatsHandler;
+import net.zenzty.soullink.server.i18n.Translations;
 import net.zenzty.soullink.server.inventory.SharedInventoryHandler;
 import net.zenzty.soullink.server.manhunt.CompassTrackingHandler;
 import net.zenzty.soullink.server.manhunt.ManhuntManager;
@@ -62,37 +63,6 @@ public class RunManager {
     private final Map<UUID, RunSavedData.ResumeLocation> resumeLocations = new ConcurrentHashMap<>();
     private boolean runManhuntMode;
     private boolean runHalfHeartMode;
-
-    public static Component getPrefix() {
-        return Component.empty()
-                .append(Component.literal("[").withStyle(ChatFormatting.DARK_GRAY))
-                .append(Component.literal("SoulLink").withStyle(ChatFormatting.RED))
-                .append(Component.literal("] ").withStyle(ChatFormatting.DARK_GRAY));
-    }
-
-    public static Component formatMessage(String message) {
-        return Component.empty()
-                .append(getPrefix())
-                .append(Component.literal(message).withStyle(ChatFormatting.GRAY));
-    }
-
-    public static Component formatMessageWithPlayer(String beforePlayer, String playerName, String afterPlayer) {
-        return Component.empty()
-                .append(getPrefix())
-                .append(Component.literal(beforePlayer).withStyle(ChatFormatting.GRAY))
-                .append(Component.literal(playerName).withStyle(ChatFormatting.WHITE))
-                .append(Component.literal(afterPlayer).withStyle(ChatFormatting.GRAY));
-    }
-
-    public static Component formatClickable(String text, String command, String hoverText) {
-        return Component.literal(text)
-                .setStyle(Style.EMPTY
-                        .withColor(ChatFormatting.GREEN)
-                        .withUnderlined(true)
-                        .withClickEvent(new ClickEvent.RunCommand(command))
-                        .withHoverEvent(new HoverEvent.ShowText(
-                                Component.literal(hoverText).withStyle(ChatFormatting.GRAY))));
-    }
 
     private RunManager(MinecraftServer server) {
         this.server = server;
@@ -183,10 +153,16 @@ public class RunManager {
             SoulLink.LOGGER.info("Storage full! Start");
             transitionToRunning();
         } else {
-            server.getPlayerList().broadcastSystemMessage(formatMessage("Generating world..."), true);
+            broadcastGeneratingOverlay();
             gameState = RunState.GENERATING_WORLD;
             SoulLink.LOGGER.info("Pool empty! Waiting for world generation");
         }
+    }
+
+    private void broadcastGeneratingOverlay() {
+        Translations.broadcastOverlay(server, locale -> Component.empty()
+                .append(Component.literal("⟳ ").withStyle(ChatFormatting.GRAY))
+                .append(Translations.component(locale, ChatFormatting.GRAY, "soullink.run.generating_actionbar")));
     }
 
     public void tick() {
@@ -200,12 +176,7 @@ public class RunManager {
                 spawnFinder.injectSpawnPos(nextRun.spawnPos());
                 transitionToRunning();
             } else if (server.getTickCount() % 10 == 0) {
-                Component statusText = Component.empty()
-                        .append(Component.literal("⟳ ").withStyle(ChatFormatting.GRAY))
-                        .append(Component.literal("Generating new world...").withStyle(ChatFormatting.GRAY));
-                for (ServerPlayer player : server.getPlayerList().getPlayers()) {
-                    player.sendOverlayMessage(statusText);
-                }
+                broadcastGeneratingOverlay();
             }
             return;
         }
@@ -273,7 +244,7 @@ public class RunManager {
         persistRunState(true);
         worldService.deleteOldWorlds();
         worldService.cleanupOrphanedRunWorlds(worldService.getCurrentRunId());
-        server.getPlayerList().broadcastSystemMessage(formatMessage("World ready! Good luck!"), false);
+        Translations.broadcastPrefixed(server, "soullink.run.ready");
         SoulLink.LOGGER.info("World generation complete, run started");
     }
 
@@ -321,7 +292,7 @@ public class RunManager {
                                 new ClientboundSetTitleTextPacket(Component.literal(String.valueOf(secondsRemaining))
                                         .withStyle(color, ChatFormatting.BOLD)));
                         player.connection.send(new ClientboundSetSubtitleTextPacket(
-                                Component.literal("Catch the Runners!").withStyle(ChatFormatting.GRAY)));
+                                Translations.component(player, ChatFormatting.GRAY, "soullink.manhunt.catch_runners")));
                     }
                 }
             });
@@ -332,12 +303,16 @@ public class RunManager {
             for (ServerPlayer player : server.getPlayerList().getPlayers()) {
                 if (manhuntManager.isSpeedrunner(player)) {
                     player.connection.send(new ClientboundSetTitlesAnimationPacket(10, 40, 20));
-                    player.connection.send(new ClientboundSetTitleTextPacket(
-                            Component.literal("HUNTERS RELEASED!").withStyle(ChatFormatting.RED, ChatFormatting.BOLD)));
+                    player.connection.send(new ClientboundSetTitleTextPacket(Translations.component(
+                            player,
+                            Style.EMPTY.withColor(ChatFormatting.RED).withBold(true),
+                            "soullink.manhunt.hunters_released")));
                 } else if (manhuntManager.isHunter(player)) {
                     player.connection.send(new ClientboundSetTitlesAnimationPacket(10, 40, 20));
-                    player.connection.send(new ClientboundSetTitleTextPacket(
-                            Component.literal("GO!").withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD)));
+                    player.connection.send(new ClientboundSetTitleTextPacket(Translations.component(
+                            player,
+                            Style.EMPTY.withColor(ChatFormatting.GREEN).withBold(true),
+                            "soullink.manhunt.go")));
                 }
             }
         });
@@ -362,7 +337,7 @@ public class RunManager {
             player.setGameMode(GameType.SPECTATOR);
             player.getInventory().clearContent();
             player.removeAllEffects();
-            player.sendSystemMessage(formatMessage("Finding spawn point, please wait..."));
+            player.sendSystemMessage(Translations.prefixed(player, "soullink.run.finding_spawn"));
             return;
         }
 
@@ -385,14 +360,15 @@ public class RunManager {
                                 0,
                                 true);
                     }
-                    player.sendSystemMessage(formatMessage("A run is in progress. You are spectating until it ends."));
+                    player.sendSystemMessage(Translations.prefixed(player, "soullink.run.spectating_in_progress"));
                 } else {
                     teleportService.teleportToSpawn(player, overworld, spawnFinder.getSpawnPos(), timerService, true);
                     if (Settings.getInstance().isSyncedInventory()) {
                         SharedInventoryHandler.syncPlayerToShared(player);
                     }
-                    player.sendSystemMessage(
-                            formatMessageWithPlayer("", player.getName().getString(), " joined. Stats synced."));
+                    Component nameComp =
+                            Component.literal(player.getName().getString()).withStyle(ChatFormatting.WHITE);
+                    player.sendSystemMessage(Translations.prefixed(player, "soullink.run.late_join", nameComp));
                 }
                 addParticipant(player.getUUID());
                 persistRunState();
@@ -419,7 +395,8 @@ public class RunManager {
             } else {
                 player.setGameMode(GameType.SPECTATOR);
             }
-            player.sendSystemMessage(formatMessage("Run has ended. Use /start to begin a new run."));
+            Component startCmd = Component.literal("/start").withStyle(ChatFormatting.GOLD);
+            player.sendSystemMessage(Translations.prefixed(player, "soullink.run.ended_reconnect", startCmd));
             return;
         }
 
@@ -459,8 +436,12 @@ public class RunManager {
             }
         }
 
-        if (manhunt && manhuntManager.isHunter(player) && !hasTrackingCompass(player)) {
-            CompassTrackingHandler.giveTrackingCompass(player);
+        if (manhunt && manhuntManager.isHunter(player)) {
+            if (!hasTrackingCompass(player)) {
+                CompassTrackingHandler.giveTrackingCompass(player);
+            } else {
+                CompassTrackingHandler.refreshTrackingCompass(player);
+            }
         }
 
         if (manhunt && (manhuntManager.isHunter(player) || manhuntManager.isSpeedrunner(player))) {
@@ -469,7 +450,7 @@ public class RunManager {
 
         rememberResumeLocation(player);
         persistRunState();
-        player.sendSystemMessage(formatMessage("Run resumed."));
+        player.sendSystemMessage(Translations.prefixed(player, "soullink.run.resumed"));
         SoulLink.LOGGER.info("Reconnected {} to run", player.getName().getString());
     }
 
@@ -579,28 +560,28 @@ public class RunManager {
                             0.8f);
                 }
 
-                player.connection.send(new ClientboundSetTitleTextPacket(
-                        Component.literal("GAME OVER").withStyle(ChatFormatting.RED, ChatFormatting.BOLD)));
+                player.connection.send(new ClientboundSetTitleTextPacket(Translations.component(
+                        player,
+                        Style.EMPTY.withColor(ChatFormatting.RED).withBold(true),
+                        "soullink.run.game_over.title")));
                 player.connection.send(new ClientboundSetSubtitleTextPacket(
                         Component.literal(finalTime).withStyle(ChatFormatting.WHITE)));
             }
         }
 
-        Component restartMessage = Component.empty()
-                .append(getPrefix())
-                .append(Component.literal("All players are dead. Click ").withStyle(ChatFormatting.GRAY))
-                .append(Component.literal("here")
-                        .setStyle(Style.EMPTY
-                                .withColor(ChatFormatting.BLUE)
-                                .withUnderlined(true)
-                                .withClickEvent(new ClickEvent.RunCommand("/start"))
-                                .withHoverEvent(new HoverEvent.ShowText(
-                                        Component.literal("Start a new attempt").withStyle(ChatFormatting.GRAY)))))
-                .append(Component.literal(" or use ").withStyle(ChatFormatting.GRAY))
-                .append(Component.literal("/start").withStyle(ChatFormatting.GOLD))
-                .append(Component.literal(" to start a new attempt.").withStyle(ChatFormatting.GRAY));
-
-        server.getPlayerList().broadcastSystemMessage(restartMessage, false);
+        Translations.broadcast(server, locale -> {
+            Component clickableHere = Translations.component(
+                    locale,
+                    Style.EMPTY
+                            .withColor(ChatFormatting.BLUE)
+                            .withUnderlined(true)
+                            .withClickEvent(new ClickEvent.RunCommand("/start"))
+                            .withHoverEvent(new HoverEvent.ShowText(Translations.component(
+                                    locale, ChatFormatting.GRAY, "soullink.run.game_over.hover"))),
+                    "soullink.run.game_over.click");
+            Component startCmd = Component.literal("/start").withStyle(ChatFormatting.GOLD);
+            return Translations.prefixed(locale, "soullink.run.game_over.chat", clickableHere, startCmd);
+        });
         persistRunState(true);
     }
 
@@ -629,33 +610,28 @@ public class RunManager {
                         1.0f,
                         1.0f);
 
-            player.connection.send(new ClientboundSetTitleTextPacket(
-                    Component.literal("VICTORY").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD)));
+            player.connection.send(new ClientboundSetTitleTextPacket(Translations.component(
+                    player, Style.EMPTY.withColor(ChatFormatting.GOLD).withBold(true), "soullink.run.victory.title")));
             player.connection.send(new ClientboundSetSubtitleTextPacket(
                     Component.literal(finalTime).withStyle(ChatFormatting.WHITE)));
         }
 
-        Component victoryMessage = Component.empty()
-                .append(getPrefix())
-                .append(Component.literal("Dragon defeated in ").withStyle(ChatFormatting.GRAY))
-                .append(Component.literal(finalTime).withStyle(ChatFormatting.WHITE));
-        server.getPlayerList().broadcastSystemMessage(victoryMessage, false);
+        Component timeComp = Component.literal(finalTime).withStyle(ChatFormatting.WHITE);
+        Translations.broadcastPrefixed(server, "soullink.run.victory.time", timeComp);
 
-        Component clickableHere = Component.literal("here")
-                .setStyle(Style.EMPTY
-                        .withColor(ChatFormatting.AQUA)
-                        .withUnderlined(true)
-                        .withClickEvent(new ClickEvent.RunCommand("/start"))
-                        .withHoverEvent(new HoverEvent.ShowText(
-                                Component.literal("Click to start a new run!").withStyle(ChatFormatting.GRAY))));
-        Component restartMessage = Component.empty()
-                .append(getPrefix())
-                .append(Component.literal("Victory! Click ").withStyle(ChatFormatting.GRAY))
-                .append(clickableHere)
-                .append(Component.literal(" or use ").withStyle(ChatFormatting.GRAY))
-                .append(Component.literal("/start").withStyle(ChatFormatting.GOLD))
-                .append(Component.literal(" to challenge again.").withStyle(ChatFormatting.GRAY));
-        server.getPlayerList().broadcastSystemMessage(restartMessage, false);
+        Translations.broadcast(server, locale -> {
+            Component clickableHere = Translations.component(
+                    locale,
+                    Style.EMPTY
+                            .withColor(ChatFormatting.AQUA)
+                            .withUnderlined(true)
+                            .withClickEvent(new ClickEvent.RunCommand("/start"))
+                            .withHoverEvent(new HoverEvent.ShowText(
+                                    Translations.component(locale, ChatFormatting.GRAY, "soullink.run.victory.hover"))),
+                    "soullink.run.victory.click");
+            Component startCmd = Component.literal("/start").withStyle(ChatFormatting.GOLD);
+            return Translations.prefixed(locale, "soullink.run.victory.chat", clickableHere, startCmd);
+        });
         persistRunState(true);
     }
 

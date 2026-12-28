@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.6.0] - 2026-12-28
+
+### Added
+
+- Added multi-language support with automatic per-player language detection and a language switcher in `/settings`.
+
+### Fixed
+
+- Fixed spectator clicks in Soul Link menus running off the main server thread.
+
 ## [1.5.6] - 2026-12-21
 
 ### Fixed

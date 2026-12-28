@@ -3,11 +3,13 @@ package net.zenzty.soullink.server.settings;
 import java.net.URI;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.Style;
+import net.minecraft.network.protocol.game.ClientboundOpenScreenPacket;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Container;
@@ -23,73 +25,82 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.ItemLore;
 import net.minecraft.world.level.GameType;
 import net.zenzty.soullink.mixin.ui.ScreenHandlerAccessor;
-import net.zenzty.soullink.server.run.RunManager;
+import net.zenzty.soullink.server.i18n.PlayerLanguageStore;
+import net.zenzty.soullink.server.i18n.Translations;
+import net.zenzty.soullink.server.manhunt.CompassTrackingHandler;
 
 /**
- * Handles the info settings GUI for the Soul Link mod. Contains combat log toggle, bug report, and
- * available commands. Uses a virtual single chest (27 slots) to display options.
+ * Handles the info settings GUI for the Soul Link mod. Contains combat log toggle, per-player
+ * language selection, bug report, and available commands.
  */
 public class SettingsInfoGui {
 
-    // Slot positions in the GUI (single chest: 9x3 = 27 slots)
     private static final int COMBAT_LOG_SLOT = 10;
-    private static final int BUG_REPORT_SLOT = 13;
+    private static final int LANGUAGE_SLOT = 12;
+    private static final int BUG_REPORT_SLOT = 14;
     private static final int COMMANDS_SLOT = 16;
-    private static final int CLOSE_SLOT = 22; // Center of bottom row
+    private static final int CLOSE_SLOT = 49;
 
-    // Size of single chest
-    private static final int INVENTORY_SIZE = 27;
+    private static final int INVENTORY_SIZE = 54;
 
-    /**
-     * Opens the info settings GUI for a player.
-     */
+    private record CommandEntry(String command, ChatFormatting color, String descKey) {}
+
+    private static final List<CommandEntry> COMMANDS = List.of(
+            new CommandEntry("/start", ChatFormatting.GREEN, "soullink.command.list.start"),
+            new CommandEntry("/chaos", ChatFormatting.GREEN, "soullink.command.list.chaos"),
+            new CommandEntry("/settings", ChatFormatting.GREEN, "soullink.command.list.settings"),
+            new CommandEntry("/runinfo", ChatFormatting.GREEN, "soullink.command.list.runinfo"),
+            new CommandEntry("/reset", ChatFormatting.GREEN, "soullink.command.list.reset"),
+            new CommandEntry("/stoprun", ChatFormatting.RED, "soullink.command.list.stoprun"));
+
     public static void open(ServerPlayer player) {
-        Settings settings = Settings.getInstance();
-        boolean currentDamageLog = settings.isDamageLogEnabled();
+        boolean currentDamageLog = Settings.getInstance().isDamageLogEnabled();
+        String currentLanguage = PlayerLanguageStore.get(player.getUUID());
 
-        // Create inventory with all slots
-        InfoSettingsInventory inventory = new InfoSettingsInventory(currentDamageLog);
+        InfoSettingsInventory inventory = new InfoSettingsInventory(player, currentDamageLog, currentLanguage);
 
-        // Open the screen
         player.openMenu(new SimpleMenuProvider(
-                (syncId, playerInventory, playerEntity) -> {
-                    return new InfoSettingsScreenHandler(syncId, inventory, player);
-                },
-                Component.literal("Soul Link Settings").withStyle(ChatFormatting.DARK_GRAY)));
+                (syncId, playerInventory, playerEntity) -> new InfoSettingsScreenHandler(syncId, inventory, player),
+                Translations.component(player, ChatFormatting.DARK_GRAY, "soullink.gui.settings.title")));
     }
 
-    /**
-     * Creates a non-italic text for item names.
-     */
-    private static Component createItemName(String text, ChatFormatting... formattings) {
+    private static Style loreStyle(ChatFormatting... formattings) {
         Style style = Style.EMPTY.withItalic(false);
         for (ChatFormatting formatting : formattings) {
             style = style.applyFormat(formatting);
         }
-        return Component.literal(text).setStyle(style);
+        return style;
     }
 
-    /**
-     * Virtual inventory that tracks pending settings changes.
-     */
+    private static Component createItemName(String locale, String key, ChatFormatting... formattings) {
+        return Translations.component(locale, loreStyle(formattings), key);
+    }
+
     public static class InfoSettingsInventory extends SimpleContainer {
 
+        private final ServerPlayer viewer;
         private boolean pendingDamageLog;
         private final boolean originalDamageLog;
+        private String pendingLanguage;
+        private final String originalLanguage;
 
-        public InfoSettingsInventory(boolean originalDamageLog) {
+        public InfoSettingsInventory(ServerPlayer viewer, boolean originalDamageLog, String originalLanguage) {
             super(INVENTORY_SIZE);
+            this.viewer = viewer;
             this.originalDamageLog = originalDamageLog;
             this.pendingDamageLog = originalDamageLog;
+            this.originalLanguage = originalLanguage;
+            this.pendingLanguage = originalLanguage;
 
             populateItems();
         }
 
-        /**
-         * Populates the inventory with setting items.
-         */
+        public String activeLocale() {
+            return Translations.effectiveLocale(viewer, pendingLanguage);
+        }
+
         public void populateItems() {
-            // Fill with gray stained glass panes as background
+            String locale = activeLocale();
             // spotless:off
             //? if >=26.2 {
             ItemStack filler = new ItemStack(Items.STAINED_GLASS_PANE.gray());
@@ -102,137 +113,146 @@ public class SettingsInfoGui {
                 setItem(i, filler.copy());
             }
 
-            // Add combat log setting
-            setItem(COMBAT_LOG_SLOT, createCombatLogItem());
-
-            // Add bug report button
-            setItem(BUG_REPORT_SLOT, createBugReportItem());
-
-            // Add commands list button
-            setItem(COMMANDS_SLOT, createCommandsItem());
-
-            // Add close button
-            setItem(CLOSE_SLOT, createCloseItem());
+            setItem(COMBAT_LOG_SLOT, createCombatLogItem(locale));
+            setItem(LANGUAGE_SLOT, createLanguageItem(locale));
+            setItem(BUG_REPORT_SLOT, createBugReportItem(locale));
+            setItem(COMMANDS_SLOT, createCommandsItem(locale));
+            setItem(CLOSE_SLOT, createCloseItem(locale));
         }
 
-        private ItemStack createCombatLogItem() {
+        private ItemStack createCombatLogItem(String locale) {
             ItemStack item = new ItemStack(pendingDamageLog ? Items.WRITABLE_BOOK : Items.BOOK);
-            item.set(DataComponents.CUSTOM_NAME, createItemName("Combat Log", ChatFormatting.RED, ChatFormatting.BOLD));
+            item.set(
+                    DataComponents.CUSTOM_NAME,
+                    createItemName(
+                            locale, "soullink.gui.settings.combat_log.name", ChatFormatting.RED, ChatFormatting.BOLD));
 
-            ItemLore lore = new ItemLore(List.of(
-                    Component.literal("Status: ")
-                            .setStyle(Style.EMPTY.withItalic(false).applyFormat(ChatFormatting.GRAY))
-                            .append(
-                                    pendingDamageLog
-                                            ? Component.literal("ENABLED")
-                                                    .setStyle(Style.EMPTY
-                                                            .withItalic(false)
-                                                            .applyFormat(ChatFormatting.GREEN))
-                                            : Component.literal("DISABLED")
-                                                    .setStyle(Style.EMPTY
-                                                            .withItalic(false)
-                                                            .applyFormat(ChatFormatting.RED))),
-                    Component.empty(),
-                    Component.literal("Shows damage notifications in chat")
-                            .setStyle(Style.EMPTY.withItalic(false).applyFormat(ChatFormatting.DARK_GRAY)),
-                    Component.literal("when players take damage.")
-                            .setStyle(Style.EMPTY.withItalic(false).applyFormat(ChatFormatting.DARK_GRAY)),
-                    Component.empty(),
-                    Component.literal("Click to toggle")
-                            .setStyle(Style.EMPTY.withItalic(false).applyFormat(ChatFormatting.DARK_GRAY))));
-            item.set(DataComponents.LORE, lore);
+            Component statusValue = pendingDamageLog
+                    ? Translations.component(locale, loreStyle(ChatFormatting.GREEN), "soullink.common.enabled")
+                    : Translations.component(locale, loreStyle(ChatFormatting.RED), "soullink.common.disabled");
 
+            List<Component> loreLines = new ArrayList<>();
+            loreLines.add(Translations.component(
+                    locale, loreStyle(ChatFormatting.GRAY), "soullink.common.status", statusValue));
+            loreLines.add(Component.empty());
+            loreLines.addAll(
+                    Translations.wrap(locale, ChatFormatting.DARK_GRAY, "soullink.gui.settings.combat_log.desc"));
+            loreLines.add(Component.empty());
+            loreLines.add(Translations.component(
+                    locale, loreStyle(ChatFormatting.DARK_GRAY), "soullink.common.click_to_toggle"));
+
+            item.set(DataComponents.LORE, new ItemLore(loreLines));
             return item;
         }
 
-        private ItemStack createBugReportItem() {
+        private ItemStack createLanguageItem(String locale) {
+            ItemStack item = new ItemStack(Items.LECTERN);
+            item.set(
+                    DataComponents.CUSTOM_NAME,
+                    createItemName(
+                            locale, "soullink.gui.settings.language.name", ChatFormatting.GREEN, ChatFormatting.BOLD));
+
+            Component valueComp =
+                    Translations.selectionDisplayName(viewer, pendingLanguage, loreStyle(ChatFormatting.WHITE));
+
+            List<Component> loreLines = new ArrayList<>();
+            loreLines.add(Translations.component(
+                    locale, loreStyle(ChatFormatting.GRAY), "soullink.gui.settings.language.current", valueComp));
+            loreLines.add(Component.empty());
+            loreLines.addAll(
+                    Translations.wrap(locale, ChatFormatting.DARK_GRAY, "soullink.gui.settings.language.desc"));
+            loreLines.add(Component.empty());
+            loreLines.add(Translations.component(
+                    locale, loreStyle(ChatFormatting.DARK_GRAY), "soullink.gui.settings.language.hint"));
+
+            item.set(DataComponents.LORE, new ItemLore(loreLines));
+            return item;
+        }
+
+        private ItemStack createBugReportItem(String locale) {
             ItemStack item = new ItemStack(Items.KNOWLEDGE_BOOK);
             item.set(
-                    DataComponents.CUSTOM_NAME, createItemName("Bug Report", ChatFormatting.AQUA, ChatFormatting.BOLD));
+                    DataComponents.CUSTOM_NAME,
+                    createItemName(
+                            locale, "soullink.gui.settings.bug_report.name", ChatFormatting.AQUA, ChatFormatting.BOLD));
 
-            ItemLore lore = new ItemLore(List.of(
-                    Component.literal("Found a bug? Let us know!")
-                            .setStyle(Style.EMPTY.withItalic(false).applyFormat(ChatFormatting.DARK_GRAY)),
-                    Component.literal("Join our Discord to report it.")
-                            .setStyle(Style.EMPTY.withItalic(false).applyFormat(ChatFormatting.DARK_GRAY)),
-                    Component.empty(),
-                    Component.literal("Click to get the invite link in chat.")
-                            .setStyle(Style.EMPTY.withItalic(false).applyFormat(ChatFormatting.DARK_GRAY))));
-            item.set(DataComponents.LORE, lore);
+            List<Component> loreLines = new ArrayList<>();
+            loreLines.addAll(
+                    Translations.wrap(locale, ChatFormatting.DARK_GRAY, "soullink.gui.settings.bug_report.desc"));
+            loreLines.add(Component.empty());
+            loreLines.add(Translations.component(
+                    locale, loreStyle(ChatFormatting.DARK_GRAY), "soullink.gui.settings.bug_report.hint"));
 
+            item.set(DataComponents.LORE, new ItemLore(loreLines));
             return item;
         }
 
-        private ItemStack createCommandsItem() {
+        private ItemStack createCommandsItem(String locale) {
             ItemStack item = new ItemStack(Items.COMMAND_BLOCK);
             item.set(
                     DataComponents.CUSTOM_NAME,
-                    createItemName("Available Commands", ChatFormatting.GOLD, ChatFormatting.BOLD));
+                    createItemName(
+                            locale, "soullink.gui.settings.commands.name", ChatFormatting.GOLD, ChatFormatting.BOLD));
 
             List<Component> loreLines = new ArrayList<>();
-            loreLines.add(Component.literal("Available Commands:")
-                    .setStyle(Style.EMPTY.withItalic(false).applyFormat(ChatFormatting.WHITE)));
+            loreLines.add(
+                    Translations.component(locale, loreStyle(ChatFormatting.WHITE), "soullink.command.list.header"));
             loreLines.add(Component.empty());
-            loreLines.add(Component.literal("  /start")
-                    .setStyle(Style.EMPTY.withItalic(false).applyFormat(ChatFormatting.GREEN))
-                    .append(Component.literal(" - Start a new run")
-                            .setStyle(Style.EMPTY.withItalic(false).applyFormat(ChatFormatting.GRAY))));
-            loreLines.add(Component.literal("  /chaos")
-                    .setStyle(Style.EMPTY.withItalic(false).applyFormat(ChatFormatting.GREEN))
-                    .append(Component.literal(" - Open chaos settings")
-                            .setStyle(Style.EMPTY.withItalic(false).applyFormat(ChatFormatting.GRAY))));
-            loreLines.add(Component.literal("  /settings")
-                    .setStyle(Style.EMPTY.withItalic(false).applyFormat(ChatFormatting.GREEN))
-                    .append(Component.literal(" - Open info settings")
-                            .setStyle(Style.EMPTY.withItalic(false).applyFormat(ChatFormatting.GRAY))));
-            loreLines.add(Component.literal("  /runinfo")
-                    .setStyle(Style.EMPTY.withItalic(false).applyFormat(ChatFormatting.GREEN))
-                    .append(Component.literal(" - Display run info")
-                            .setStyle(Style.EMPTY.withItalic(false).applyFormat(ChatFormatting.GRAY))));
-            loreLines.add(Component.literal("  /reset")
-                    .setStyle(Style.EMPTY.withItalic(false).applyFormat(ChatFormatting.GREEN))
-                    .append(Component.literal(" - Reset current run")
-                            .setStyle(Style.EMPTY.withItalic(false).applyFormat(ChatFormatting.GRAY))));
-            loreLines.add(Component.literal("  /stoprun")
-                    .setStyle(Style.EMPTY.withItalic(false).applyFormat(ChatFormatting.RED))
-                    .append(Component.literal(" - Stop run (Admin)")
-                            .setStyle(Style.EMPTY.withItalic(false).applyFormat(ChatFormatting.GRAY))));
+            for (CommandEntry entry : COMMANDS) {
+                loreLines.add(Component.empty()
+                        .setStyle(loreStyle(ChatFormatting.GRAY))
+                        .append(Component.literal(entry.command()).withStyle(entry.color()))
+                        .append(Component.literal(" - "))
+                        .append(Translations.component(locale, Style.EMPTY, entry.descKey())));
+            }
 
-            ItemLore lore = new ItemLore(loreLines);
-            item.set(DataComponents.LORE, lore);
-
+            item.set(DataComponents.LORE, new ItemLore(loreLines));
             return item;
         }
 
-        private ItemStack createCloseItem() {
+        private ItemStack createCloseItem(String locale) {
             ItemStack item = new ItemStack(Items.EMERALD);
             item.set(
                     DataComponents.CUSTOM_NAME,
-                    createItemName("Save settings", ChatFormatting.GREEN, ChatFormatting.BOLD));
+                    createItemName(
+                            locale, "soullink.gui.settings.save.name", ChatFormatting.GREEN, ChatFormatting.BOLD));
 
-            ItemLore lore = new ItemLore(List.of(Component.literal("Click to save and close this menu.")
-                    .setStyle(Style.EMPTY.withItalic(false).applyFormat(ChatFormatting.DARK_GRAY))));
-            item.set(DataComponents.LORE, lore);
-
+            item.set(
+                    DataComponents.LORE,
+                    new ItemLore(List.of(Translations.component(
+                            locale, loreStyle(ChatFormatting.DARK_GRAY), "soullink.gui.settings.save.hint"))));
             return item;
         }
 
-        public boolean hasChanges() {
+        public boolean isDamageLogChanged() {
             return pendingDamageLog != originalDamageLog;
+        }
+
+        public boolean isLanguageChanged() {
+            return !Objects.equals(pendingLanguage, originalLanguage);
+        }
+
+        public boolean hasChanges() {
+            return isDamageLogChanged() || isLanguageChanged();
         }
 
         public boolean isPendingDamageLog() {
             return pendingDamageLog;
         }
 
+        public String getPendingLanguage() {
+            return pendingLanguage;
+        }
+
         public void toggleDamageLog() {
             pendingDamageLog = !pendingDamageLog;
         }
+
+        public void cycleLanguage() {
+            pendingLanguage = Translations.nextSelection(viewer, pendingLanguage);
+        }
     }
 
-    /**
-     * Virtual slot that prevents all item interactions.
-     */
     private static class VirtualSlot extends Slot {
         VirtualSlot(Container inventory, int index, int x, int y) {
             // spotless:off
@@ -260,9 +280,6 @@ public class SettingsInfoGui {
         }
     }
 
-    /**
-     * Virtual screen handler for the info settings GUI.
-     */
     public static class InfoSettingsScreenHandler extends ChestMenu {
 
         private final InfoSettingsInventory settingsInventory;
@@ -270,14 +287,14 @@ public class SettingsInfoGui {
         private boolean confirmed = false;
 
         public InfoSettingsScreenHandler(int syncId, InfoSettingsInventory inventory, ServerPlayer player) {
-            super(MenuType.GENERIC_9x3, syncId, player.getInventory(), inventory, 3);
+            super(MenuType.GENERIC_9x6, syncId, player.getInventory(), inventory, 6);
             this.settingsInventory = inventory;
             this.player = player;
 
-            // Replace inventory slots (0-53) with virtual slots
             for (int i = 0; i < INVENTORY_SIZE; i++) {
                 Slot oldSlot = this.slots.get(i);
                 Slot newSlot = new VirtualSlot(inventory, i, oldSlot.x, oldSlot.y);
+                newSlot.index = oldSlot.index;
                 this.slots.set(i, newSlot);
             }
         }
@@ -285,45 +302,66 @@ public class SettingsInfoGui {
         @Override
         public void clicked(int slotIndex, int buttonNum, ContainerInput containerInput, Player player) {
             if (slotIndex < INVENTORY_SIZE && slotIndex >= 0) {
-                handleSettingsClick(slotIndex);
-                setCarried(net.minecraft.world.item.ItemStack.EMPTY);
+                boolean deferSync = handleSettingsClick(slotIndex);
 
-                if (player instanceof ServerPlayer serverPlayer
-                        && serverPlayer.gameMode.getGameModeForPlayer() == GameType.SPECTATOR) {
-                    ScreenHandlerAccessor accessor = (ScreenHandlerAccessor) this;
-                    accessor.invokeUpdateToClient();
-                } else {
-                    broadcastChanges();
+                if (!deferSync && player.containerMenu == this) {
+                    if (player instanceof ServerPlayer serverPlayer
+                            && serverPlayer.gameMode.getGameModeForPlayer() == GameType.SPECTATOR) {
+                        ScreenHandlerAccessor accessor = (ScreenHandlerAccessor) this;
+                        accessor.invokeUpdateToClient();
+                    } else {
+                        broadcastChanges();
+                    }
                 }
-
                 return;
             }
             super.clicked(slotIndex, buttonNum, containerInput, player);
         }
 
         @Override
-        public ItemStack quickMoveStack(net.minecraft.world.entity.player.Player playerEntity, int slot) {
+        public ItemStack quickMoveStack(Player playerEntity, int slot) {
             return ItemStack.EMPTY;
         }
 
         @Override
-        public boolean canTakeItemForPickAll(ItemStack stack, net.minecraft.world.inventory.Slot slot) {
+        public boolean canTakeItemForPickAll(ItemStack stack, Slot slot) {
             if (slot.container == settingsInventory) {
                 return false;
             }
             return super.canTakeItemForPickAll(stack, slot);
         }
 
-        private void handleSettingsClick(int slotIndex) {
+        private boolean handleSettingsClick(int slotIndex) {
             switch (slotIndex) {
                 case COMBAT_LOG_SLOT -> {
                     settingsInventory.toggleDamageLog();
                     settingsInventory.populateItems();
                     playClickSound();
                 }
+                case LANGUAGE_SLOT -> {
+                    String previousLocale = settingsInventory.activeLocale();
+                    settingsInventory.cycleLanguage();
+                    settingsInventory.populateItems();
+                    playClickSound();
+                    String updatedLocale = settingsInventory.activeLocale();
+                    MinecraftServer server = player.level().getServer();
+                    if (server != null && !updatedLocale.equals(previousLocale)) {
+                        Component updatedTitle = Translations.component(
+                                updatedLocale, ChatFormatting.DARK_GRAY, "soullink.gui.settings.title");
+                        server.schedule(server.wrapRunnable(() -> {
+                            if (player.containerMenu == this && !player.isRemoved()) {
+                                player.connection.send(new ClientboundOpenScreenPacket(
+                                        this.containerId, this.getType(), updatedTitle));
+                                this.sendAllDataToRemote();
+                            }
+                        }));
+                        return true;
+                    }
+                }
                 case BUG_REPORT_SLOT -> {
                     final String discordUrl = "https://discord.gg/7KkZP2r62H";
-                    player.sendSystemMessage(RunManager.formatMessage("Report bugs and get support in our Discord:"));
+                    String locale = settingsInventory.activeLocale();
+                    player.sendSystemMessage(Translations.prefixed(locale, "soullink.gui.settings.bug_report.chat"));
                     player.sendSystemMessage(Component.literal(discordUrl)
                             .setStyle(Style.EMPTY
                                     .withItalic(false)
@@ -332,49 +370,57 @@ public class SettingsInfoGui {
                     playClickSound();
                 }
                 case COMMANDS_SLOT -> {
-                    // Send commands list to chat
-                    player.sendSystemMessage(RunManager.formatMessage("Available Commands:"));
-                    player.sendSystemMessage(Component.literal("/start")
-                            .withStyle(ChatFormatting.GREEN)
-                            .append(Component.literal(" - Start a new run").withStyle(ChatFormatting.GRAY)));
-                    player.sendSystemMessage(Component.literal("/chaos")
-                            .withStyle(ChatFormatting.GREEN)
-                            .append(Component.literal(" - Open chaos settings").withStyle(ChatFormatting.GRAY)));
-                    player.sendSystemMessage(Component.literal("/settings")
-                            .withStyle(ChatFormatting.GREEN)
-                            .append(Component.literal(" - Open info settings").withStyle(ChatFormatting.GRAY)));
-                    player.sendSystemMessage(Component.literal("/runinfo")
-                            .withStyle(ChatFormatting.GREEN)
-                            .append(Component.literal(" - Display run info").withStyle(ChatFormatting.GRAY)));
-                    player.sendSystemMessage(Component.literal("/reset")
-                            .withStyle(ChatFormatting.GREEN)
-                            .append(Component.literal(" - Reset current run").withStyle(ChatFormatting.GRAY)));
-                    player.sendSystemMessage(Component.literal("/stoprun")
-                            .withStyle(ChatFormatting.RED)
-                            .append(Component.literal(" - Stop run (Admin)").withStyle(ChatFormatting.GRAY)));
+                    String locale = settingsInventory.activeLocale();
+                    player.sendSystemMessage(Translations.prefixed(locale, "soullink.command.list.header"));
+                    for (CommandEntry entry : COMMANDS) {
+                        player.sendSystemMessage(Component.literal(entry.command())
+                                .withStyle(entry.color())
+                                .append(Component.literal(" - ").withStyle(ChatFormatting.GRAY))
+                                .append(Translations.component(locale, ChatFormatting.GRAY, entry.descKey())));
+                    }
                     playClickSound();
                 }
                 case CLOSE_SLOT -> {
                     if (settingsInventory.hasChanges()) {
-                        // Apply the changes immediately (damage log can be
-                        // toggled anytime)
-                        Settings.getInstance().setDamageLogEnabled(settingsInventory.isPendingDamageLog());
+                        boolean damageLogChanged = settingsInventory.isDamageLogChanged();
+                        boolean languageChanged = settingsInventory.isLanguageChanged();
+
+                        if (damageLogChanged) {
+                            Settings.getInstance().setDamageLogEnabled(settingsInventory.isPendingDamageLog());
+                            MinecraftServer server = player.level().getServer();
+                            if (server != null) {
+                                SettingsPersistence.save(server);
+                            }
+                        }
+                        if (languageChanged) {
+                            PlayerLanguageStore.set(player.getUUID(), settingsInventory.getPendingLanguage());
+                            CompassTrackingHandler.refreshTrackingCompass(player);
+                        }
                         confirmed = true;
-                        MinecraftServer server = RunManager.getInstance().getServer();
-                        if (server != null) {
-                            SettingsPersistence.save(server);
+
+                        if (damageLogChanged) {
+                            String key = settingsInventory.isPendingDamageLog()
+                                    ? "soullink.gui.settings.combat_log.saved_enabled"
+                                    : "soullink.gui.settings.combat_log.saved_disabled";
+                            player.sendSystemMessage(Translations.prefixed(player, key));
+                        }
+                        if (languageChanged) {
+                            Component label = Translations.selectionDisplayName(
+                                    player,
+                                    settingsInventory.getPendingLanguage(),
+                                    Style.EMPTY.withColor(ChatFormatting.WHITE));
+                            player.sendSystemMessage(
+                                    Translations.prefixed(player, "soullink.gui.settings.language.saved", label));
                         }
 
-                        player.sendSystemMessage(RunManager.formatMessage("Combat log "
-                                + (settingsInventory.isPendingDamageLog() ? "enabled" : "disabled") + "."));
-
                         player.closeContainer();
-                        playConfirmSound();
+                        playClickSound();
                     } else {
                         player.closeContainer();
                     }
                 }
             }
+            return false;
         }
 
         private void playClickSound() {
@@ -389,30 +435,17 @@ public class SettingsInfoGui {
                     player.getRandom().nextLong()));
         }
 
-        private void playConfirmSound() {
-            player.connection.send(new net.minecraft.network.protocol.game.ClientboundSoundPacket(
-                    net.minecraft.core.registries.BuiltInRegistries.SOUND_EVENT.wrapAsHolder(
-                            net.minecraft.sounds.SoundEvents.UI_BUTTON_CLICK.value()),
-                    net.minecraft.sounds.SoundSource.MASTER,
-                    player.getX(),
-                    player.getY(),
-                    player.getZ(),
-                    0.5f,
-                    1.0f,
-                    player.getRandom().nextLong()));
-        }
-
         @Override
-        public void removed(net.minecraft.world.entity.player.Player closingPlayer) {
+        public void removed(Player closingPlayer) {
             super.removed(closingPlayer);
 
             if (!confirmed && settingsInventory.hasChanges()) {
-                player.sendSystemMessage(RunManager.formatMessage("Settings changes discarded."));
+                player.sendSystemMessage(Translations.prefixed(player, "soullink.gui.settings.discarded"));
             }
         }
 
         @Override
-        public boolean stillValid(net.minecraft.world.entity.player.Player playerEntity) {
+        public boolean stillValid(Player playerEntity) {
             return true;
         }
     }

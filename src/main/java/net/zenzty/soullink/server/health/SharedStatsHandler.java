@@ -15,6 +15,7 @@ import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.zenzty.soullink.SoulLink;
 import net.zenzty.soullink.common.SoulLinkConstants;
+import net.zenzty.soullink.server.i18n.Translations;
 import net.zenzty.soullink.server.manhunt.ManhuntManager;
 import net.zenzty.soullink.server.run.RunManager;
 import net.zenzty.soullink.server.settings.Settings;
@@ -203,20 +204,16 @@ public class SharedStatsHandler {
 
                 // Broadcast damage notification to all players (if combat log is enabled)
                 if (Settings.getInstance().isDamageLogEnabled()) {
-                    // Convert from half-hearts to full hearts for display (Minecraft stores health
-                    // as
-                    // 0-20, where 1 heart = 2). Round to nearest 0.5 hearts and ensure minimum 0.5.
+                    // Convert from half-hearts to full hearts (Minecraft stores health as 0-20,
+                    // where 1 heart = 2). Round to nearest 0.5 hearts and ensure minimum 0.5.
                     float damageInHearts = syncedDamageAmount / 2.0f;
                     float roundedDamage = Math.max(0.5f, Math.round(damageInHearts * 2.0f) / 2.0f);
                     String damageText = String.format(Locale.US, "%.1f", roundedDamage);
-                    Component damageNotification = Component.empty()
-                            .append(RunManager.getPrefix())
-                            .append(Component.literal(damagedPlayer.getName().getString())
-                                    .withStyle(ChatFormatting.WHITE))
-                            .append(Component.literal(" has taken ").withStyle(ChatFormatting.GRAY))
-                            .append(Component.literal(damageText + " ❤").withStyle(ChatFormatting.RED))
-                            .append(Component.literal(" damage.").withStyle(ChatFormatting.GRAY));
-                    server.getPlayerList().broadcastSystemMessage(damageNotification, false);
+                    Component playerComp = Component.literal(
+                                    damagedPlayer.getName().getString())
+                            .withStyle(ChatFormatting.WHITE);
+                    Component heartComp = Component.literal(damageText + " ❤").withStyle(ChatFormatting.RED);
+                    Translations.broadcastPrefixed(server, "soullink.run.damage_log", playerComp, heartComp);
                 }
 
                 for (ServerPlayer player : players) {
