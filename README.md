@@ -34,7 +34,7 @@ See [CHANGELOG.md](CHANGELOG.md) for release notes.
 | `/stoprun` | Operator | Stop the active run |
 | `/runinfo` | Everyone | Show run state, timer, and shared stats |
 | `/chaos` | Everyone | Configure game modes and next-run difficulty |
-| `/settings` | Everyone | Open info and mod settings |
+| `/settings` | Everyone | Open mod info, language switcher, and mod settings |
 
 ## Compatibility
 
@@ -66,6 +66,7 @@ Requires **JDK 25**. Supported `26.x` versions are maintained on `main` via [Sto
 
 - Report bugs or suggest features on [GitHub Issues](https://github.com/zenzty/Soul-Link-Speedrun/issues) or in our [Discord](https://discord.gg/JAUa2DEHfp).
 - Pull requests are welcome. Run `./gradlew spotlessApply` and `./gradlew chiseledCheck` before opening a PR.
+- Help translate the mod by submitting a [translation](https://github.com/zenzty/Soul-Link-Speedrun/issues/new?template=translation.yml) using [`en_us.json`](src/main/resources/assets/soullink/lang/en_us.json).
 - Support development on [Ko-fi](https://ko-fi.com/soullinkspeedrun).
 
 ## Credits & License
