@@ -22,6 +22,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.ItemLore;
 import net.minecraft.world.level.GameType;
 import net.zenzty.soullink.mixin.ui.ScreenHandlerAccessor;
+import net.zenzty.soullink.server.i18n.Translations;
 import net.zenzty.soullink.server.run.RunManager;
 
 /**
@@ -71,26 +72,26 @@ public class SettingsGui {
                     settings.isSyncedInventory());
         }
 
-        // Create inventory with all slots
-        SettingsInventory inventory = new SettingsInventory(originalSnapshot);
+        String locale = Translations.resolveLocale(player);
+        SettingsInventory inventory = new SettingsInventory(originalSnapshot, locale);
 
-        // Open the screen
         player.openMenu(new SimpleMenuProvider(
                 (syncId, playerInventory, playerEntity) -> {
                     return new SettingsScreenHandler(syncId, inventory, player);
                 },
-                Component.literal("Soul Link Chaos Modes").withStyle(ChatFormatting.DARK_GRAY)));
+                Translations.component(locale, ChatFormatting.DARK_GRAY, "soullink.gui.chaos.title")));
     }
 
-    /**
-     * Creates a non-italic text for item names.
-     */
-    private static Component createItemName(String text, ChatFormatting... formattings) {
+    private static Style loreStyle(ChatFormatting... formattings) {
         Style style = Style.EMPTY.withItalic(false);
         for (ChatFormatting formatting : formattings) {
             style = style.applyFormat(formatting);
         }
-        return Component.literal(text).setStyle(style);
+        return style;
+    }
+
+    private static Component createItemName(String locale, String key, ChatFormatting... formattings) {
+        return Translations.component(locale, loreStyle(formattings), key);
     }
 
     /**
@@ -99,6 +100,7 @@ public class SettingsGui {
      */
     public static class SettingsInventory extends SimpleContainer {
 
+        private final String locale;
         private Difficulty pendingDifficulty;
         private boolean pendingHalfHeart;
         private boolean pendingSharedPotions;
@@ -107,8 +109,9 @@ public class SettingsGui {
         private boolean pendingSyncedInventory;
         private final Settings.SettingsSnapshot original;
 
-        public SettingsInventory(Settings.SettingsSnapshot original) {
+        public SettingsInventory(Settings.SettingsSnapshot original, String locale) {
             super(INVENTORY_SIZE);
+            this.locale = locale;
             this.original = original;
             this.pendingDifficulty = original.difficulty();
             this.pendingHalfHeart = original.halfHeartMode();
@@ -159,6 +162,27 @@ public class SettingsGui {
             setItem(CONFIRM_SLOT, createConfirmItem());
         }
 
+        private ItemStack createToggleItem(
+                ItemStack item, String nameKey, ChatFormatting color, boolean enabled, String descKey) {
+            item.set(DataComponents.CUSTOM_NAME, createItemName(locale, nameKey, color, ChatFormatting.BOLD));
+
+            Component stateComp = enabled
+                    ? Translations.component(locale, loreStyle(ChatFormatting.GREEN), "soullink.common.enabled")
+                    : Translations.component(locale, loreStyle(ChatFormatting.RED), "soullink.common.disabled");
+
+            List<Component> loreLines = new ArrayList<>();
+            loreLines.add(Translations.component(
+                    locale, loreStyle(ChatFormatting.GRAY), "soullink.common.status", stateComp));
+            loreLines.add(Component.empty());
+            loreLines.addAll(Translations.wrap(locale, ChatFormatting.DARK_GRAY, descKey));
+            loreLines.add(Component.empty());
+            loreLines.add(Translations.component(
+                    locale, loreStyle(ChatFormatting.DARK_GRAY), "soullink.common.click_to_toggle"));
+
+            item.set(DataComponents.LORE, new ItemLore(loreLines));
+            return item;
+        }
+
         private ItemStack createDifficultyItem() {
             ItemStack item = new ItemStack(
                     switch (pendingDifficulty) {
@@ -167,15 +191,10 @@ public class SettingsGui {
                         case HARD -> Items.DIAMOND_SWORD;
                         default -> Items.WOODEN_SWORD;
                     });
-            item.set(DataComponents.CUSTOM_NAME, createItemName("Difficulty", ChatFormatting.RED, ChatFormatting.BOLD));
-
-            String difficultyName =
-                    switch (pendingDifficulty) {
-                        case PEACEFUL -> "Peaceful";
-                        case EASY -> "Easy";
-                        case NORMAL -> "Normal";
-                        case HARD -> "Hard";
-                    };
+            item.set(
+                    DataComponents.CUSTOM_NAME,
+                    createItemName(
+                            locale, "soullink.gui.chaos.difficulty.name", ChatFormatting.RED, ChatFormatting.BOLD));
 
             ChatFormatting difficultyColor =
                     switch (pendingDifficulty) {
@@ -185,145 +204,65 @@ public class SettingsGui {
                         default -> ChatFormatting.WHITE;
                     };
 
+            Component nextDiff =
+                    Translations.component(locale, loreStyle(difficultyColor), getDifficultyKey(pendingDifficulty));
+            Component currentDiff = Translations.component(
+                    locale, loreStyle(ChatFormatting.WHITE), getDifficultyKey(original.difficulty()));
+
             ItemLore difficultyLore = new ItemLore(List.of(
-                    Component.literal("Change to: ")
-                            .setStyle(Style.EMPTY.withItalic(false).applyFormat(ChatFormatting.GRAY))
-                            .append(Component.literal(difficultyName)
-                                    .setStyle(Style.EMPTY.withItalic(false).applyFormat(difficultyColor))),
+                    Translations.component(
+                            locale,
+                            loreStyle(ChatFormatting.GRAY),
+                            "soullink.gui.chaos.difficulty.change_to",
+                            nextDiff),
                     Component.empty(),
-                    Component.literal("Current: ")
-                            .setStyle(Style.EMPTY.withItalic(false).applyFormat(ChatFormatting.GRAY))
-                            .append(Component.literal(getDifficultyName(original.difficulty()))
-                                    .setStyle(Style.EMPTY.withItalic(false).applyFormat(ChatFormatting.WHITE))),
+                    Translations.component(
+                            locale,
+                            loreStyle(ChatFormatting.GRAY),
+                            "soullink.gui.chaos.difficulty.current",
+                            currentDiff),
                     Component.empty(),
-                    Component.literal("Click to cycle difficulty")
-                            .setStyle(Style.EMPTY.withItalic(false).applyFormat(ChatFormatting.DARK_GRAY))));
+                    Translations.component(
+                            locale, loreStyle(ChatFormatting.DARK_GRAY), "soullink.gui.chaos.difficulty.hint")));
             item.set(DataComponents.LORE, difficultyLore);
 
             return item;
         }
 
         private ItemStack createHalfHeartItem() {
-            ItemStack item = new ItemStack(pendingHalfHeart ? Items.GOLDEN_APPLE : Items.APPLE);
-            item.set(
-                    DataComponents.CUSTOM_NAME,
-                    createItemName("Half Hearted Mode", ChatFormatting.LIGHT_PURPLE, ChatFormatting.BOLD));
-
-            ItemLore halfHeartLore = new ItemLore(List.of(
-                    Component.literal("Status: ")
-                            .setStyle(Style.EMPTY.withItalic(false).applyFormat(ChatFormatting.GRAY))
-                            .append(
-                                    pendingHalfHeart
-                                            ? Component.literal("ENABLED")
-                                                    .setStyle(Style.EMPTY
-                                                            .withItalic(false)
-                                                            .applyFormat(ChatFormatting.GREEN))
-                                            : Component.literal("DISABLED")
-                                                    .setStyle(Style.EMPTY
-                                                            .withItalic(false)
-                                                            .applyFormat(ChatFormatting.RED))),
-                    Component.empty(),
-                    Component.literal("Players have only 1 health point!")
-                            .setStyle(Style.EMPTY.withItalic(false).applyFormat(ChatFormatting.DARK_GRAY)),
-                    Component.empty(),
-                    Component.literal("Click to toggle")
-                            .setStyle(Style.EMPTY.withItalic(false).applyFormat(ChatFormatting.DARK_GRAY))));
-            item.set(DataComponents.LORE, halfHeartLore);
-
-            return item;
+            return createToggleItem(
+                    new ItemStack(pendingHalfHeart ? Items.GOLDEN_APPLE : Items.APPLE),
+                    "soullink.gui.chaos.half_heart.name",
+                    ChatFormatting.LIGHT_PURPLE,
+                    pendingHalfHeart,
+                    "soullink.gui.chaos.half_heart.desc");
         }
 
         private ItemStack createSharedPotionsItem() {
-            ItemStack item = new ItemStack(pendingSharedPotions ? Items.DRAGON_BREATH : Items.GLASS_BOTTLE);
-
-            item.set(
-                    DataComponents.CUSTOM_NAME,
-                    createItemName("Shared Potions Mode", ChatFormatting.BLUE, ChatFormatting.BOLD));
-
-            ItemLore sharedPotionsLore = new ItemLore(List.of(
-                    Component.literal("Status: ")
-                            .setStyle(Style.EMPTY.withItalic(false).applyFormat(ChatFormatting.GRAY))
-                            .append(
-                                    pendingSharedPotions
-                                            ? Component.literal("ENABLED")
-                                                    .setStyle(Style.EMPTY
-                                                            .withItalic(false)
-                                                            .applyFormat(ChatFormatting.GREEN))
-                                            : Component.literal("DISABLED")
-                                                    .setStyle(Style.EMPTY
-                                                            .withItalic(false)
-                                                            .applyFormat(ChatFormatting.RED))),
-                    Component.empty(),
-                    Component.literal("Potion effects are shared between")
-                            .setStyle(Style.EMPTY.withItalic(false).applyFormat(ChatFormatting.DARK_GRAY)),
-                    Component.literal("all players.")
-                            .setStyle(Style.EMPTY.withItalic(false).applyFormat(ChatFormatting.DARK_GRAY)),
-                    Component.empty(),
-                    Component.literal("Click to toggle")
-                            .setStyle(Style.EMPTY.withItalic(false).applyFormat(ChatFormatting.DARK_GRAY))));
-            item.set(DataComponents.LORE, sharedPotionsLore);
-
-            return item;
+            return createToggleItem(
+                    new ItemStack(pendingSharedPotions ? Items.DRAGON_BREATH : Items.GLASS_BOTTLE),
+                    "soullink.gui.chaos.shared_potions.name",
+                    ChatFormatting.BLUE,
+                    pendingSharedPotions,
+                    "soullink.gui.chaos.shared_potions.desc");
         }
 
         private ItemStack createSharedJumpingItem() {
-            ItemStack item = new ItemStack(pendingSharedJumping ? Items.RABBIT_FOOT : Items.FEATHER);
-            item.set(
-                    DataComponents.CUSTOM_NAME,
-                    createItemName("Shared Jumping Mode", ChatFormatting.YELLOW, ChatFormatting.BOLD));
-            ItemLore sharedJumpingLore = new ItemLore(List.of(
-                    Component.literal("Status: ")
-                            .setStyle(Style.EMPTY.withItalic(false).applyFormat(ChatFormatting.GRAY))
-                            .append(
-                                    pendingSharedJumping
-                                            ? Component.literal("ENABLED")
-                                                    .setStyle(Style.EMPTY
-                                                            .withItalic(false)
-                                                            .applyFormat(ChatFormatting.GREEN))
-                                            : Component.literal("DISABLED")
-                                                    .setStyle(Style.EMPTY
-                                                            .withItalic(false)
-                                                            .applyFormat(ChatFormatting.RED))),
-                    Component.empty(),
-                    Component.literal("If one player jumps, all players jump.")
-                            .setStyle(Style.EMPTY.withItalic(false).applyFormat(ChatFormatting.DARK_GRAY)),
-                    Component.empty(),
-                    Component.literal("Click to toggle")
-                            .setStyle(Style.EMPTY.withItalic(false).applyFormat(ChatFormatting.DARK_GRAY))));
-            item.set(DataComponents.LORE, sharedJumpingLore);
-
-            return item;
+            return createToggleItem(
+                    new ItemStack(pendingSharedJumping ? Items.RABBIT_FOOT : Items.FEATHER),
+                    "soullink.gui.chaos.shared_jumping.name",
+                    ChatFormatting.YELLOW,
+                    pendingSharedJumping,
+                    "soullink.gui.chaos.shared_jumping.desc");
         }
 
         private ItemStack createManhuntItem() {
-            ItemStack item = new ItemStack(pendingManhunt ? Items.COMPASS : Items.ENDER_EYE);
-            item.set(
-                    DataComponents.CUSTOM_NAME,
-                    createItemName("Manhunt Mode", ChatFormatting.DARK_PURPLE, ChatFormatting.BOLD));
-            ItemLore manhuntLore = new ItemLore(List.of(
-                    Component.literal("Status: ")
-                            .setStyle(Style.EMPTY.withItalic(false).applyFormat(ChatFormatting.GRAY))
-                            .append(
-                                    pendingManhunt
-                                            ? Component.literal("ENABLED")
-                                                    .setStyle(Style.EMPTY
-                                                            .withItalic(false)
-                                                            .applyFormat(ChatFormatting.GREEN))
-                                            : Component.literal("DISABLED")
-                                                    .setStyle(Style.EMPTY
-                                                            .withItalic(false)
-                                                            .applyFormat(ChatFormatting.RED))),
-                    Component.empty(),
-                    Component.literal("Runners share health; Hunters hunt.")
-                            .setStyle(Style.EMPTY.withItalic(false).applyFormat(ChatFormatting.DARK_GRAY)),
-                    Component.literal("30s head start, hunter respawns.")
-                            .setStyle(Style.EMPTY.withItalic(false).applyFormat(ChatFormatting.DARK_GRAY)),
-                    Component.empty(),
-                    Component.literal("Click to toggle")
-                            .setStyle(Style.EMPTY.withItalic(false).applyFormat(ChatFormatting.DARK_GRAY))));
-            item.set(DataComponents.LORE, manhuntLore);
-
-            return item;
+            return createToggleItem(
+                    new ItemStack(pendingManhunt ? Items.COMPASS : Items.ENDER_EYE),
+                    "soullink.gui.chaos.manhunt.name",
+                    ChatFormatting.DARK_PURPLE,
+                    pendingManhunt,
+                    "soullink.gui.chaos.manhunt.desc");
         }
 
         private ItemStack createSyncedInventoryItem() {
@@ -335,48 +274,27 @@ public class SettingsGui {
             /*ItemStack item = new ItemStack(pendingSyncedInventory ? Items.COPPER_CHEST : Items.CHEST);
             *///?}
             // spotless:on
-            item.set(
-                    DataComponents.CUSTOM_NAME,
-                    createItemName("Synced Inventory", ChatFormatting.DARK_AQUA, ChatFormatting.BOLD));
-            ItemLore lore = new ItemLore(List.of(
-                    Component.literal("Status: ")
-                            .setStyle(Style.EMPTY.withItalic(false).applyFormat(ChatFormatting.GRAY))
-                            .append(
-                                    pendingSyncedInventory
-                                            ? Component.literal("ENABLED")
-                                                    .setStyle(Style.EMPTY
-                                                            .withItalic(false)
-                                                            .applyFormat(ChatFormatting.GREEN))
-                                            : Component.literal("DISABLED")
-                                                    .setStyle(Style.EMPTY
-                                                            .withItalic(false)
-                                                            .applyFormat(ChatFormatting.RED))),
-                    Component.empty(),
-                    Component.literal("All players share the same inventory")
-                            .setStyle(Style.EMPTY.withItalic(false).applyFormat(ChatFormatting.DARK_GRAY)),
-                    Component.literal("(main, hotbar, armor, offhand).")
-                            .setStyle(Style.EMPTY.withItalic(false).applyFormat(ChatFormatting.DARK_GRAY)),
-                    Component.empty(),
-                    Component.literal("Click to toggle")
-                            .setStyle(Style.EMPTY.withItalic(false).applyFormat(ChatFormatting.DARK_GRAY))));
-            item.set(DataComponents.LORE, lore);
-
-            return item;
+            return createToggleItem(
+                    item,
+                    "soullink.gui.chaos.synced_inventory.name",
+                    ChatFormatting.DARK_AQUA,
+                    pendingSyncedInventory,
+                    "soullink.gui.chaos.synced_inventory.desc");
         }
 
         private ItemStack createConfirmItem() {
             ItemStack item = new ItemStack(Items.EMERALD);
             item.set(
-                    DataComponents.CUSTOM_NAME, createItemName("✓ Confirm", ChatFormatting.GREEN, ChatFormatting.BOLD));
+                    DataComponents.CUSTOM_NAME,
+                    Component.empty()
+                            .setStyle(loreStyle(ChatFormatting.GREEN, ChatFormatting.BOLD))
+                            .append(Component.literal("✓ "))
+                            .append(Translations.component(locale, Style.EMPTY, "soullink.gui.chaos.confirm.name")));
 
             List<Component> loreLines = new ArrayList<>();
+            loreLines.add(Translations.component(
+                    locale, loreStyle(ChatFormatting.WHITE), "soullink.gui.chaos.confirm.header"));
 
-            // Current Settings header
-            loreLines.add(Component.literal("Current Settings:")
-                    .setStyle(Style.EMPTY.withItalic(false).applyFormat(ChatFormatting.WHITE)));
-
-            // Difficulty
-            String diffName = getDifficultyName(pendingDifficulty);
             ChatFormatting diffColor =
                     switch (pendingDifficulty) {
                         case EASY -> ChatFormatting.GREEN;
@@ -384,92 +302,42 @@ public class SettingsGui {
                         case HARD -> ChatFormatting.RED;
                         default -> ChatFormatting.WHITE;
                     };
-            loreLines.add(Component.literal("  • Difficulty: ")
-                    .setStyle(Style.EMPTY.withItalic(false).applyFormat(ChatFormatting.GRAY))
-                    .append(Component.literal(diffName)
-                            .setStyle(Style.EMPTY.withItalic(false).applyFormat(diffColor))));
-
-            // Half-Heart Mode
-            loreLines.add(Component.literal("  • Half-Heart Mode: ")
-                    .setStyle(Style.EMPTY.withItalic(false).applyFormat(ChatFormatting.GRAY))
-                    .append(
-                            pendingHalfHeart
-                                    ? Component.literal("Enabled")
-                                            .setStyle(Style.EMPTY
-                                                    .withItalic(false)
-                                                    .applyFormat(ChatFormatting.GREEN))
-                                    : Component.literal("Disabled")
-                                            .setStyle(Style.EMPTY
-                                                    .withItalic(false)
-                                                    .applyFormat(ChatFormatting.RED))));
-
-            // Shared Effects
-            loreLines.add(Component.literal("  • Shared Effects: ")
-                    .setStyle(Style.EMPTY.withItalic(false).applyFormat(ChatFormatting.GRAY))
-                    .append(
-                            pendingSharedPotions
-                                    ? Component.literal("Enabled")
-                                            .setStyle(Style.EMPTY
-                                                    .withItalic(false)
-                                                    .applyFormat(ChatFormatting.GREEN))
-                                    : Component.literal("Disabled")
-                                            .setStyle(Style.EMPTY
-                                                    .withItalic(false)
-                                                    .applyFormat(ChatFormatting.RED))));
-
-            // Shared Jump
-            loreLines.add(Component.literal("  • Shared Jump: ")
-                    .setStyle(Style.EMPTY.withItalic(false).applyFormat(ChatFormatting.GRAY))
-                    .append(
-                            pendingSharedJumping
-                                    ? Component.literal("Enabled")
-                                            .setStyle(Style.EMPTY
-                                                    .withItalic(false)
-                                                    .applyFormat(ChatFormatting.GREEN))
-                                    : Component.literal("Disabled")
-                                            .setStyle(Style.EMPTY
-                                                    .withItalic(false)
-                                                    .applyFormat(ChatFormatting.RED))));
-
-            // Manhunt Mode
-            loreLines.add(Component.literal("  • Manhunt Mode: ")
-                    .setStyle(Style.EMPTY.withItalic(false).applyFormat(ChatFormatting.GRAY))
-                    .append(
-                            pendingManhunt
-                                    ? Component.literal("Enabled")
-                                            .setStyle(Style.EMPTY
-                                                    .withItalic(false)
-                                                    .applyFormat(ChatFormatting.GREEN))
-                                    : Component.literal("Disabled")
-                                            .setStyle(Style.EMPTY
-                                                    .withItalic(false)
-                                                    .applyFormat(ChatFormatting.RED))));
-
-            // Synced Inventory
-            loreLines.add(Component.literal("  • Synced Inventory: ")
-                    .setStyle(Style.EMPTY.withItalic(false).applyFormat(ChatFormatting.GRAY))
-                    .append(
-                            pendingSyncedInventory
-                                    ? Component.literal("Enabled")
-                                            .setStyle(Style.EMPTY
-                                                    .withItalic(false)
-                                                    .applyFormat(ChatFormatting.GREEN))
-                                    : Component.literal("Disabled")
-                                            .setStyle(Style.EMPTY
-                                                    .withItalic(false)
-                                                    .applyFormat(ChatFormatting.RED))));
+            loreLines.add(summaryLine(
+                    "soullink.gui.chaos.difficulty.name",
+                    Translations.component(locale, loreStyle(diffColor), getDifficultyKey(pendingDifficulty))));
+            loreLines.add(summaryBoolLine("soullink.gui.chaos.half_heart.name", pendingHalfHeart));
+            loreLines.add(summaryBoolLine("soullink.gui.chaos.shared_potions.name", pendingSharedPotions));
+            loreLines.add(summaryBoolLine("soullink.gui.chaos.shared_jumping.name", pendingSharedJumping));
+            loreLines.add(summaryBoolLine("soullink.gui.chaos.manhunt.name", pendingManhunt));
+            loreLines.add(summaryBoolLine("soullink.gui.chaos.synced_inventory.name", pendingSyncedInventory));
 
             loreLines.add(Component.empty());
-            loreLines.add(Component.literal("⚠ Settings apply next run!")
-                    .setStyle(Style.EMPTY.withItalic(false).applyFormat(ChatFormatting.YELLOW)));
+            loreLines.add(Component.empty()
+                    .setStyle(loreStyle(ChatFormatting.YELLOW))
+                    .append(Component.literal("⚠ "))
+                    .append(Translations.component(locale, Style.EMPTY, "soullink.gui.chaos.confirm.warning")));
             loreLines.add(Component.empty());
-            loreLines.add(Component.literal("Click to save and close.")
-                    .setStyle(Style.EMPTY.withItalic(false).applyFormat(ChatFormatting.DARK_GRAY)));
+            loreLines.add(Translations.component(
+                    locale, loreStyle(ChatFormatting.DARK_GRAY), "soullink.gui.chaos.confirm.hint"));
 
-            ItemLore lore = new ItemLore(loreLines);
-            item.set(DataComponents.LORE, lore);
-
+            item.set(DataComponents.LORE, new ItemLore(loreLines));
             return item;
+        }
+
+        private Component summaryBoolLine(String nameKey, boolean enabled) {
+            Component value = enabled
+                    ? Translations.component(locale, loreStyle(ChatFormatting.GREEN), "soullink.common.on")
+                    : Translations.component(locale, loreStyle(ChatFormatting.RED), "soullink.common.off");
+            return summaryLine(nameKey, value);
+        }
+
+        private Component summaryLine(String nameKey, Component value) {
+            return Component.empty()
+                    .setStyle(loreStyle(ChatFormatting.GRAY))
+                    .append(Component.literal("  • "))
+                    .append(Translations.component(locale, Style.EMPTY, nameKey))
+                    .append(Component.literal(": "))
+                    .append(value);
         }
 
         public boolean hasChanges() {
@@ -600,48 +468,28 @@ public class SettingsGui {
             this.settingsInventory = inventory;
             this.player = player;
 
-            // Replace inventory slots (0-53) with virtual slots
-            // Player inventory slots (54+) should remain normal
             for (int i = 0; i < INVENTORY_SIZE; i++) {
                 Slot oldSlot = this.slots.get(i);
                 Slot newSlot = new VirtualSlot(inventory, i, oldSlot.x, oldSlot.y);
+                newSlot.index = oldSlot.index;
                 this.slots.set(i, newSlot);
             }
         }
 
         @Override
         public void clicked(int slotIndex, int buttonNum, ContainerInput containerInput, Player player) {
-            // Handle settings GUI slots (works for all game modes including spectator)
             if (slotIndex < INVENTORY_SIZE && slotIndex >= 0) {
-                // Handle the settings change (this is a virtual click, not a real
-                // item interaction)
                 handleSettingsClick(slotIndex);
 
-                // Clear cursor on server side - virtual GUI doesn't allow item
-                // movement
-                setCarried(net.minecraft.world.item.ItemStack.EMPTY);
-
-                // For spectators, we need to force a complete state sync to avoid
-                // protocol errors
-                // The standard sendContentUpdates doesn't work properly for
-                // spectators because
-                // Minecraft's client ignores standard sync packets in spectator
-                // mode.
-                // Using updateToClient forces a complete resync with fresh revision
-                // numbers.
-                if (player instanceof ServerPlayer serverPlayer
-                        && serverPlayer.gameMode.getGameModeForPlayer() == GameType.SPECTATOR) {
-                    // Force complete state sync - this sends all slots + cursor
-                    // with fresh revision
-                    ScreenHandlerAccessor accessor = (ScreenHandlerAccessor) this;
-                    accessor.invokeUpdateToClient();
-                } else {
-                    // For non-spectators, normal content updates work fine
-                    super.broadcastChanges();
+                if (player.containerMenu == this) {
+                    if (player instanceof ServerPlayer serverPlayer
+                            && serverPlayer.gameMode.getGameModeForPlayer() == GameType.SPECTATOR) {
+                        ScreenHandlerAccessor accessor = (ScreenHandlerAccessor) this;
+                        accessor.invokeUpdateToClient();
+                    } else {
+                        super.broadcastChanges();
+                    }
                 }
-
-                // Don't call parent - this is a virtual GUI, we handle everything
-                // ourselves
                 return;
             }
             super.clicked(slotIndex, buttonNum, containerInput, player);
@@ -711,7 +559,7 @@ public class SettingsGui {
                         player.closeContainer();
                         playConfirmSound();
                     } else {
-                        player.sendSystemMessage(RunManager.formatMessage("No changes to save."));
+                        player.sendSystemMessage(Translations.prefixed(player, "soullink.gui.chaos.no_changes"));
                         player.closeContainer();
                     }
                 }
@@ -723,128 +571,86 @@ public class SettingsGui {
          */
         public void announceSettingsToChat() {
             if (!settingsInventory.hasChanges()) return;
-            RunManager runManager = RunManager.getInstance();
-            if (runManager == null) return;
-
-            MinecraftServer server = runManager.getServer();
+            MinecraftServer server = player.level().getServer();
             if (server == null) return;
 
             Settings.SettingsSnapshot orig = settingsInventory.getOriginal();
-            String playerName = player.getName().getString();
+            Component playerComp =
+                    Component.literal(player.getName().getString()).withStyle(ChatFormatting.WHITE);
+            Translations.broadcastPrefixed(server, "soullink.gui.chaos.changed_header", playerComp);
 
-            // Header message
-            Component headerMsg = Component.empty()
-                    .append(RunManager.getPrefix())
-                    .append(Component.literal(playerName).withStyle(ChatFormatting.WHITE))
-                    .append(Component.literal(" changed settings:").withStyle(ChatFormatting.GRAY));
-            server.getPlayerList().broadcastSystemMessage(headerMsg, false);
-
-            // List each change
             if (settingsInventory.getPendingDifficulty() != orig.difficulty()) {
-                String oldDiff = getDifficultyName(orig.difficulty());
-                String newDiff = getDifficultyName(settingsInventory.getPendingDifficulty());
-                Component changeMsg = Component.empty()
-                        .append(RunManager.getPrefix())
-                        .append(Component.literal("  • Difficulty: ")
-                                .setStyle(Style.EMPTY.withItalic(false).applyFormat(ChatFormatting.GRAY)))
-                        .append(Component.literal(oldDiff)
-                                .setStyle(Style.EMPTY.withItalic(false).applyFormat(ChatFormatting.RED)))
-                        .append(Component.literal(" → ")
-                                .setStyle(Style.EMPTY.withItalic(false).applyFormat(ChatFormatting.DARK_GRAY)))
-                        .append(Component.literal(newDiff)
-                                .setStyle(Style.EMPTY.withItalic(false).applyFormat(ChatFormatting.GREEN)));
-                server.getPlayerList().broadcastSystemMessage(changeMsg, false);
+                broadcastChangeLine(
+                        server,
+                        "soullink.gui.chaos.difficulty.name",
+                        getDifficultyKey(orig.difficulty()),
+                        getDifficultyKey(settingsInventory.getPendingDifficulty()));
             }
 
             if (settingsInventory.isPendingHalfHeart() != orig.halfHeartMode()) {
-                String oldVal = orig.halfHeartMode() ? "ON" : "OFF";
-                String newVal = settingsInventory.isPendingHalfHeart() ? "ON" : "OFF";
-                Component changeMsg = Component.empty()
-                        .append(RunManager.getPrefix())
-                        .append(Component.literal("  • Half Heart Mode: ")
-                                .setStyle(Style.EMPTY.withItalic(false).applyFormat(ChatFormatting.GRAY)))
-                        .append(Component.literal(oldVal)
-                                .setStyle(Style.EMPTY.withItalic(false).applyFormat(ChatFormatting.RED)))
-                        .append(Component.literal(" → ")
-                                .setStyle(Style.EMPTY.withItalic(false).applyFormat(ChatFormatting.DARK_GRAY)))
-                        .append(Component.literal(newVal)
-                                .setStyle(Style.EMPTY.withItalic(false).applyFormat(ChatFormatting.GREEN)));
-                server.getPlayerList().broadcastSystemMessage(changeMsg, false);
+                broadcastBoolChangeLine(
+                        server,
+                        "soullink.gui.chaos.half_heart.name",
+                        orig.halfHeartMode(),
+                        settingsInventory.isPendingHalfHeart());
             }
 
             if (settingsInventory.isPendingSharedPotions() != orig.sharedPotions()) {
-                String oldVal = orig.sharedPotions() ? "ON" : "OFF";
-                String newVal = settingsInventory.isPendingSharedPotions() ? "ON" : "OFF";
-                Component changeMsg = Component.empty()
-                        .append(RunManager.getPrefix())
-                        .append(Component.literal("  • Shared Potions: ")
-                                .setStyle(Style.EMPTY.withItalic(false).applyFormat(ChatFormatting.GRAY)))
-                        .append(Component.literal(oldVal)
-                                .setStyle(Style.EMPTY.withItalic(false).applyFormat(ChatFormatting.RED)))
-                        .append(Component.literal(" → ")
-                                .setStyle(Style.EMPTY.withItalic(false).applyFormat(ChatFormatting.DARK_GRAY)))
-                        .append(Component.literal(newVal)
-                                .setStyle(Style.EMPTY.withItalic(false).applyFormat(ChatFormatting.GREEN)));
-                server.getPlayerList().broadcastSystemMessage(changeMsg, false);
+                broadcastBoolChangeLine(
+                        server,
+                        "soullink.gui.chaos.shared_potions.name",
+                        orig.sharedPotions(),
+                        settingsInventory.isPendingSharedPotions());
             }
 
             if (settingsInventory.isPendingSharedJumping() != orig.sharedJumping()) {
-                String oldVal = orig.sharedJumping() ? "ON" : "OFF";
-                String newVal = settingsInventory.isPendingSharedJumping() ? "ON" : "OFF";
-                Component changeMsg = Component.empty()
-                        .append(RunManager.getPrefix())
-                        .append(Component.literal("  • Shared Jumping: ")
-                                .setStyle(Style.EMPTY.withItalic(false).applyFormat(ChatFormatting.GRAY)))
-                        .append(Component.literal(oldVal)
-                                .setStyle(Style.EMPTY.withItalic(false).applyFormat(ChatFormatting.RED)))
-                        .append(Component.literal(" → ")
-                                .setStyle(Style.EMPTY.withItalic(false).applyFormat(ChatFormatting.DARK_GRAY)))
-                        .append(Component.literal(newVal)
-                                .setStyle(Style.EMPTY.withItalic(false).applyFormat(ChatFormatting.GREEN)));
-                server.getPlayerList().broadcastSystemMessage(changeMsg, false);
+                broadcastBoolChangeLine(
+                        server,
+                        "soullink.gui.chaos.shared_jumping.name",
+                        orig.sharedJumping(),
+                        settingsInventory.isPendingSharedJumping());
             }
 
             if (settingsInventory.isPendingManhunt() != orig.manhuntMode()) {
-                String oldVal = orig.manhuntMode() ? "ON" : "OFF";
-                String newVal = settingsInventory.isPendingManhunt() ? "ON" : "OFF";
-                Component changeMsg = Component.empty()
-                        .append(RunManager.getPrefix())
-                        .append(Component.literal("  • Manhunt Mode: ")
-                                .setStyle(Style.EMPTY.withItalic(false).applyFormat(ChatFormatting.GRAY)))
-                        .append(Component.literal(oldVal)
-                                .setStyle(Style.EMPTY.withItalic(false).applyFormat(ChatFormatting.RED)))
-                        .append(Component.literal(" → ")
-                                .setStyle(Style.EMPTY.withItalic(false).applyFormat(ChatFormatting.DARK_GRAY)))
-                        .append(Component.literal(newVal)
-                                .setStyle(Style.EMPTY.withItalic(false).applyFormat(ChatFormatting.GREEN)));
-                server.getPlayerList().broadcastSystemMessage(changeMsg, false);
+                broadcastBoolChangeLine(
+                        server,
+                        "soullink.gui.chaos.manhunt.name",
+                        orig.manhuntMode(),
+                        settingsInventory.isPendingManhunt());
             }
 
             if (settingsInventory.isPendingSyncedInventory() != orig.syncedInventory()) {
-                String oldVal = orig.syncedInventory() ? "ON" : "OFF";
-                String newVal = settingsInventory.isPendingSyncedInventory() ? "ON" : "OFF";
-                Component changeMsg = Component.empty()
-                        .append(RunManager.getPrefix())
-                        .append(Component.literal("  • Synced Inventory: ")
-                                .setStyle(Style.EMPTY.withItalic(false).applyFormat(ChatFormatting.GRAY)))
-                        .append(Component.literal(oldVal)
-                                .setStyle(Style.EMPTY.withItalic(false).applyFormat(ChatFormatting.RED)))
-                        .append(Component.literal(" → ")
-                                .setStyle(Style.EMPTY.withItalic(false).applyFormat(ChatFormatting.DARK_GRAY)))
-                        .append(Component.literal(newVal)
-                                .setStyle(Style.EMPTY.withItalic(false).applyFormat(ChatFormatting.GREEN)));
-                server.getPlayerList().broadcastSystemMessage(changeMsg, false);
+                broadcastBoolChangeLine(
+                        server,
+                        "soullink.gui.chaos.synced_inventory.name",
+                        orig.syncedInventory(),
+                        settingsInventory.isPendingSyncedInventory());
             }
 
-            // Footer message
-            Component footerMsg = Component.empty()
-                    .append(RunManager.getPrefix())
-                    .append(Component.literal("Changes will apply on next run.").withStyle(ChatFormatting.YELLOW));
-            server.getPlayerList().broadcastSystemMessage(footerMsg, false);
+            Translations.broadcast(server, locale -> Component.empty()
+                    .append(Translations.prefix())
+                    .append(Translations.component(
+                            locale, ChatFormatting.YELLOW, "soullink.gui.chaos.changed_footer")));
         }
 
-        private String getDifficultyName(Difficulty difficulty) {
-            return SettingsGui.getDifficultyName(difficulty);
+        private void broadcastBoolChangeLine(MinecraftServer server, String nameKey, boolean oldVal, boolean newVal) {
+            broadcastChangeLine(
+                    server,
+                    nameKey,
+                    oldVal ? "soullink.common.on" : "soullink.common.off",
+                    newVal ? "soullink.common.on" : "soullink.common.off");
+        }
+
+        private void broadcastChangeLine(
+                MinecraftServer server, String nameKey, String oldValueKey, String newValueKey) {
+            Translations.broadcast(server, locale -> Component.empty()
+                    .append(Translations.prefix())
+                    .append(Component.literal("  • ").withStyle(ChatFormatting.GRAY))
+                    .append(Translations.component(locale, ChatFormatting.GRAY, nameKey))
+                    .append(Component.literal(": ").withStyle(ChatFormatting.GRAY))
+                    .append(Translations.component(locale, ChatFormatting.RED, oldValueKey))
+                    .append(Component.literal(" → ").withStyle(ChatFormatting.DARK_GRAY))
+                    .append(Translations.component(locale, ChatFormatting.GREEN, newValueKey)));
         }
 
         private void playClickSound() {
@@ -876,9 +682,8 @@ public class SettingsGui {
         public void removed(net.minecraft.world.entity.player.Player closingPlayer) {
             super.removed(closingPlayer);
 
-            // If closed without confirming and there were changes, notify player
             if (!confirmed && settingsInventory.hasChanges()) {
-                player.sendSystemMessage(RunManager.formatMessage("Chaos mode changes discarded."));
+                player.sendSystemMessage(Translations.prefixed(player, "soullink.gui.chaos.discarded"));
             }
         }
 
@@ -888,12 +693,12 @@ public class SettingsGui {
         }
     }
 
-    private static String getDifficultyName(net.minecraft.world.Difficulty difficulty) {
+    private static String getDifficultyKey(net.minecraft.world.Difficulty difficulty) {
         return switch (difficulty) {
-            case PEACEFUL -> "Peaceful";
-            case EASY -> "Easy";
-            case NORMAL -> "Normal";
-            case HARD -> "Hard";
+            case PEACEFUL -> "soullink.difficulty.peaceful";
+            case EASY -> "soullink.difficulty.easy";
+            case NORMAL -> "soullink.difficulty.normal";
+            case HARD -> "soullink.difficulty.hard";
         };
     }
 }

@@ -31,6 +31,7 @@ import net.zenzty.soullink.SoulLink;
 import net.zenzty.soullink.common.SoulLinkConstants;
 import net.zenzty.soullink.server.health.SharedJumpHandler;
 import net.zenzty.soullink.server.health.SharedStatsHandler;
+import net.zenzty.soullink.server.i18n.Translations;
 import net.zenzty.soullink.server.manhunt.CompassTrackingHandler;
 import net.zenzty.soullink.server.manhunt.ManhuntManager;
 import net.zenzty.soullink.server.run.RunManager;
@@ -140,7 +141,8 @@ public class EventRegistry {
                                 && runManager.isTemporaryWorld(player.level().dimension()))) {
                     runManager.reconnectPlayerToRun(player);
                 } else {
-                    player.sendSystemMessage(RunManager.formatMessage("Run has ended. Use /start to begin a new run."));
+                    Component startCmd = Component.literal("/start").withStyle(ChatFormatting.GOLD);
+                    player.sendSystemMessage(Translations.prefixed(player, "soullink.run.ended_reconnect", startCmd));
                 }
                 break;
         }
@@ -207,89 +209,75 @@ public class EventRegistry {
      * Sends the welcome message to a player explaining the mod.
      */
     private static void sendWelcomeMessage(ServerPlayer player) {
-        // Title - Show beta version info only if version contains "beta"
-        var container = FabricLoader.getInstance().getModContainer(SoulLinkConstants.MOD_ID);
-        if (container.isPresent()) {
-            String version = container.get().getMetadata().getVersion().getFriendlyString();
-            if (version.contains("beta")) {
-                player.sendSystemMessage(Component.empty()
-                        .append(Component.literal("SOUL LINK SPEEDRUN - BETA RELEASE " + version)
-                                .withStyle(ChatFormatting.RED, ChatFormatting.BOLD)));
-            } else {
-                player.sendSystemMessage(Component.empty()
-                        .append(Component.literal("SOUL LINK SPEEDRUN")
-                                .withStyle(ChatFormatting.RED, ChatFormatting.BOLD)));
-            }
-        } else {
-            player.sendSystemMessage(Component.empty()
-                    .append(Component.literal("SOUL LINK SPEEDRUN")
-                            .withStyle(ChatFormatting.RED, ChatFormatting.BOLD)));
-        }
+        String locale = Translations.resolveLocale(player);
+        Style titleStyle = Style.EMPTY.withColor(ChatFormatting.RED).withBold(true);
 
-        // Empty line
+        String betaVersion = FabricLoader.getInstance()
+                .getModContainer(SoulLinkConstants.MOD_ID)
+                .map(c -> c.getMetadata().getVersion().getFriendlyString())
+                .filter(v -> v.contains("beta"))
+                .orElse(null);
+        player.sendSystemMessage(
+                betaVersion != null
+                        ? Translations.component(locale, titleStyle, "soullink.welcome.title_beta", betaVersion)
+                        : Translations.component(locale, titleStyle, "soullink.welcome.title"));
+
         player.sendSystemMessage(Component.empty());
 
-        // Soul Link info
         player.sendSystemMessage(Component.empty()
                 .append(Component.literal("❤ ").withStyle(ChatFormatting.RED))
-                .append(Component.literal("Soul Link").withStyle(ChatFormatting.WHITE))
-                .append(Component.literal(" - All players share health and hunger.")
-                        .withStyle(ChatFormatting.GRAY)));
+                .append(Translations.component(locale, ChatFormatting.WHITE, "soullink.welcome.soullink.label"))
+                .append(Component.literal(" - ").withStyle(ChatFormatting.GRAY))
+                .append(Translations.component(locale, ChatFormatting.GRAY, "soullink.welcome.soullink.desc")));
 
-        // Goal info
         player.sendSystemMessage(Component.empty()
                 .append(Component.literal("⚔ ").withStyle(ChatFormatting.GOLD))
-                .append(Component.literal("Goal").withStyle(ChatFormatting.WHITE))
-                .append(Component.literal(" - Defeat the Ender Dragon together.")
-                        .withStyle(ChatFormatting.GRAY)));
+                .append(Translations.component(locale, ChatFormatting.WHITE, "soullink.welcome.goal.label"))
+                .append(Component.literal(" - ").withStyle(ChatFormatting.GRAY))
+                .append(Translations.component(locale, ChatFormatting.GRAY, "soullink.welcome.goal.desc")));
 
-        // Death info
         player.sendSystemMessage(Component.empty()
                 .append(Component.literal("☠ ").withStyle(ChatFormatting.DARK_RED))
-                .append(Component.literal("Death").withStyle(ChatFormatting.WHITE))
-                .append(Component.literal(" - If anyone dies, the run ends for all.")
-                        .withStyle(ChatFormatting.GRAY)));
+                .append(Translations.component(locale, ChatFormatting.WHITE, "soullink.welcome.death.label"))
+                .append(Component.literal(" - ").withStyle(ChatFormatting.GRAY))
+                .append(Translations.component(locale, ChatFormatting.GRAY, "soullink.welcome.death.desc")));
 
-        // Empty line
         player.sendSystemMessage(Component.empty());
 
-        // Start command
-        player.sendSystemMessage(Component.empty()
-                .append(Component.literal("Use ").withStyle(ChatFormatting.GRAY))
-                .append(Component.literal("/start").withStyle(ChatFormatting.GOLD))
-                .append(Component.literal(" or ").withStyle(ChatFormatting.GRAY))
-                .append(Component.literal("click here")
-                        .setStyle(Style.EMPTY
-                                .withColor(ChatFormatting.BLUE)
-                                .withUnderlined(true)
-                                .withClickEvent(new ClickEvent.RunCommand("/start"))
-                                .withHoverEvent(new HoverEvent.ShowText(
-                                        Component.literal("Start a new run").withStyle(ChatFormatting.GRAY)))))
-                .append(Component.literal(" to begin.").withStyle(ChatFormatting.GRAY)));
+        Component startCmd = Component.literal("/start").withStyle(ChatFormatting.GOLD);
+        Component clickStart = Translations.component(
+                locale,
+                Style.EMPTY
+                        .withColor(ChatFormatting.BLUE)
+                        .withUnderlined(true)
+                        .withClickEvent(new ClickEvent.RunCommand("/start"))
+                        .withHoverEvent(new HoverEvent.ShowText(
+                                Translations.component(locale, ChatFormatting.GRAY, "soullink.welcome.start_hover"))),
+                "soullink.welcome.start_click");
+        player.sendSystemMessage(Translations.component(
+                locale, ChatFormatting.GRAY, "soullink.welcome.start_line", startCmd, clickStart));
 
-        // Empty line
         player.sendSystemMessage(Component.empty());
 
-        // Settings tip
+        Component chaosCmd = Component.literal("/chaos")
+                .setStyle(Style.EMPTY
+                        .withColor(ChatFormatting.GOLD)
+                        .withClickEvent(new ClickEvent.RunCommand("/chaos"))
+                        .withHoverEvent(new HoverEvent.ShowText(Translations.component(
+                                locale, ChatFormatting.GRAY, "soullink.welcome.tip_chaos_hover"))));
         player.sendSystemMessage(Component.empty()
-                .append(Component.literal("TIP: ").withStyle(ChatFormatting.YELLOW))
-                .append(Component.literal("Customize your next run with ").withStyle(ChatFormatting.GRAY))
-                .append(Component.literal("/chaos")
-                        .setStyle(Style.EMPTY
-                                .withColor(ChatFormatting.GOLD)
-                                .withClickEvent(new ClickEvent.RunCommand("/chaos"))
-                                .withHoverEvent(new HoverEvent.ShowText(
-                                        Component.literal("Open run options").withStyle(ChatFormatting.GRAY)))))
-                .append(Component.literal(".").withStyle(ChatFormatting.GRAY)));
+                .append(Translations.component(locale, ChatFormatting.YELLOW, "soullink.welcome.tip_label"))
+                .append(Component.literal(": ").withStyle(ChatFormatting.YELLOW))
+                .append(Translations.component(locale, ChatFormatting.GRAY, "soullink.welcome.tip_chaos", chaosCmd)));
 
-        player.sendSystemMessage(Component.empty()
-                .append(Component.literal("Having troubles? ").withStyle(ChatFormatting.GRAY))
-                .append(Component.literal("/settings")
-                        .setStyle(Style.EMPTY
-                                .withColor(ChatFormatting.AQUA)
-                                .withClickEvent(new ClickEvent.RunCommand("/settings"))
-                                .withHoverEvent(new HoverEvent.ShowText(
-                                        Component.literal("Open info settings").withStyle(ChatFormatting.GRAY))))));
+        Component settingsCmd = Component.literal("/settings")
+                .setStyle(Style.EMPTY
+                        .withColor(ChatFormatting.AQUA)
+                        .withClickEvent(new ClickEvent.RunCommand("/settings"))
+                        .withHoverEvent(new HoverEvent.ShowText(Translations.component(
+                                locale, ChatFormatting.GRAY, "soullink.welcome.help_settings_hover"))));
+        player.sendSystemMessage(
+                Translations.component(locale, ChatFormatting.GRAY, "soullink.welcome.help_settings", settingsCmd));
     }
 
     /**
@@ -438,7 +426,7 @@ public class EventRegistry {
     private static void handlePlayerDeath(ServerPlayer player, DamageSource source, RunManager runManager) {
         Component deathMessage = source.getLocalizedDeathMessage(player);
         Component formattedDeathMessage = Component.empty()
-                .append(RunManager.getPrefix())
+                .append(Translations.prefix())
                 .append(Component.literal("☠ ").withStyle(ChatFormatting.DARK_RED))
                 .append(deathMessage.copy().withStyle(ChatFormatting.RED));
         runManager.getServer().getPlayerList().broadcastSystemMessage(formattedDeathMessage, false);
@@ -456,7 +444,7 @@ public class EventRegistry {
 
         Component deathMessage = source.getLocalizedDeathMessage(player);
         Component formatted = Component.empty()
-                .append(RunManager.getPrefix())
+                .append(Translations.prefix())
                 .append(Component.literal("☠ ").withStyle(ChatFormatting.DARK_RED))
                 .append(deathMessage.copy().withStyle(ChatFormatting.RED));
         server.getPlayerList().broadcastSystemMessage(formatted, false);
@@ -495,15 +483,15 @@ public class EventRegistry {
                 player.connection.send(new ClientboundSetTitleTextPacket(
                         Component.literal(String.valueOf(c)).withStyle(ChatFormatting.RED, ChatFormatting.BOLD)));
                 player.connection.send(new ClientboundSetSubtitleTextPacket(
-                        Component.literal("Respawning...").withStyle(ChatFormatting.GRAY)));
+                        Translations.component(player, ChatFormatting.GRAY, "soullink.manhunt.respawning")));
             });
         }
 
         scheduleDelayed(5 * 20, () -> {
             if (player.isRemoved() || !runManager.isRunActive()) return;
 
-            player.connection.send(new ClientboundSetTitleTextPacket(
-                    Component.literal("RESPAWN").withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD)));
+            player.connection.send(new ClientboundSetTitleTextPacket(Translations.component(
+                    player, Style.EMPTY.withColor(ChatFormatting.GREEN).withBold(true), "soullink.manhunt.respawn")));
 
             player.setGameMode(GameType.SURVIVAL);
 

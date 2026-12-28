@@ -25,6 +25,7 @@ import net.minecraft.world.item.component.ItemLore;
 import net.minecraft.world.item.component.ResolvableProfile;
 import net.minecraft.world.level.GameType;
 import net.zenzty.soullink.mixin.ui.ScreenHandlerAccessor;
+import net.zenzty.soullink.server.i18n.Translations;
 import net.zenzty.soullink.server.run.RunManager;
 
 /**
@@ -56,22 +57,27 @@ public class SpeedrunnerSelectorGui {
             ManhuntManager.getInstance().setRunner(p.getUUID());
         }
 
-        SelectorInventory inventory = new SelectorInventory(server);
+        String locale = Translations.resolveLocale(player);
+        SelectorInventory inventory = new SelectorInventory(server, locale);
 
         player.openMenu(new SimpleMenuProvider(
                 (syncId, playerInventory, playerEntity) -> {
                     return new SelectorScreenHandler(syncId, inventory, player);
                 },
-                Component.literal("Select Runners & Hunters").withStyle(ChatFormatting.DARK_GRAY)));
+                Translations.component(locale, ChatFormatting.DARK_GRAY, "soullink.manhunt.selector.title")));
     }
 
-    /** Builds styled text for GUI items (non-italic, with given formatings). */
-    private static Component createItemName(String text, ChatFormatting... formattings) {
+    private static Style loreStyle(ChatFormatting... formattings) {
         Style style = Style.EMPTY.withItalic(false);
         for (ChatFormatting formatting : formattings) {
             style = style.applyFormat(formatting);
         }
-        return Component.literal(text).setStyle(style);
+        return style;
+    }
+
+    /** Builds styled text for GUI items (non-italic, with given formatings). */
+    private static Component createItemName(String text, ChatFormatting... formattings) {
+        return Component.literal(text).setStyle(loreStyle(formattings));
     }
 
     /**
@@ -80,11 +86,13 @@ public class SpeedrunnerSelectorGui {
     public static class SelectorInventory extends SimpleContainer {
 
         private final MinecraftServer server;
+        private final String locale;
         private final List<UUID> playerOrder = new ArrayList<>();
 
-        public SelectorInventory(MinecraftServer server) {
+        public SelectorInventory(MinecraftServer server, String locale) {
             super(INVENTORY_SIZE);
             this.server = server;
+            this.locale = locale;
             populateItems();
         }
 
@@ -123,27 +131,29 @@ public class SpeedrunnerSelectorGui {
             head.set(DataComponents.PROFILE, ResolvableProfile.createResolved(player.getGameProfile()));
 
             boolean isRunner = ManhuntManager.getInstance().isSpeedrunner(player.getUUID());
-            String role = isRunner ? "RUNNER" : "HUNTER";
             ChatFormatting roleColor = isRunner ? ChatFormatting.GREEN : ChatFormatting.RED;
+            Component roleComp = Translations.component(
+                    locale,
+                    loreStyle(roleColor),
+                    isRunner ? "soullink.manhunt.selector.role.runner" : "soullink.manhunt.selector.role.hunter");
 
             head.set(
                     DataComponents.CUSTOM_NAME,
                     createItemName(player.getName().getString(), ChatFormatting.WHITE, ChatFormatting.BOLD));
 
             ItemLore lore = new ItemLore(List.of(
-                    Component.literal("Role: ")
-                            .setStyle(Style.EMPTY.withItalic(false).applyFormat(ChatFormatting.GRAY))
-                            .append(Component.literal(role)
-                                    .setStyle(Style.EMPTY.withItalic(false).applyFormat(roleColor))),
+                    Translations.component(
+                            locale, loreStyle(ChatFormatting.GRAY), "soullink.manhunt.selector.role", roleComp),
                     Component.empty(),
-                    isRunner
-                            ? Component.literal("Shares health with other Runners")
-                                    .setStyle(Style.EMPTY.withItalic(false).applyFormat(ChatFormatting.DARK_GRAY))
-                            : Component.literal("Vanilla mechanics, hunts Runners")
-                                    .setStyle(Style.EMPTY.withItalic(false).applyFormat(ChatFormatting.DARK_GRAY)),
+                    Translations.component(
+                            locale,
+                            loreStyle(ChatFormatting.DARK_GRAY),
+                            isRunner
+                                    ? "soullink.manhunt.selector.desc.runner"
+                                    : "soullink.manhunt.selector.desc.hunter"),
                     Component.empty(),
-                    Component.literal("Click to toggle role")
-                            .setStyle(Style.EMPTY.withItalic(false).applyFormat(ChatFormatting.YELLOW))));
+                    Translations.component(
+                            locale, loreStyle(ChatFormatting.YELLOW), "soullink.manhunt.selector.toggle_hint")));
             head.set(DataComponents.LORE, lore);
 
             return head;
@@ -159,39 +169,53 @@ public class SpeedrunnerSelectorGui {
             if (canStart) {
                 item.set(
                         DataComponents.CUSTOM_NAME,
-                        createItemName("✓ Start Run", ChatFormatting.GREEN, ChatFormatting.BOLD));
+                        Component.empty()
+                                .setStyle(loreStyle(ChatFormatting.GREEN, ChatFormatting.BOLD))
+                                .append(Component.literal("✓ "))
+                                .append(Translations.component(
+                                        locale, Style.EMPTY, "soullink.manhunt.selector.start")));
             } else {
                 item = new ItemStack(Items.BARRIER);
+                String missingKey;
                 if (runnerCount == 0 && hunterCount == 0) {
-                    item.set(
-                            DataComponents.CUSTOM_NAME,
-                            createItemName("✗ Need Runners & Hunters", ChatFormatting.RED, ChatFormatting.BOLD));
+                    missingKey = "soullink.manhunt.selector.need_both";
                 } else if (runnerCount == 0) {
-                    item.set(
-                            DataComponents.CUSTOM_NAME,
-                            createItemName("✗ Need at least 1 Runner", ChatFormatting.RED, ChatFormatting.BOLD));
+                    missingKey = "soullink.manhunt.selector.need_runner";
                 } else {
-                    item.set(
-                            DataComponents.CUSTOM_NAME,
-                            createItemName("✗ Need at least 1 Hunter", ChatFormatting.RED, ChatFormatting.BOLD));
+                    missingKey = "soullink.manhunt.selector.need_hunter";
                 }
+                item.set(
+                        DataComponents.CUSTOM_NAME,
+                        Component.empty()
+                                .setStyle(loreStyle(ChatFormatting.RED, ChatFormatting.BOLD))
+                                .append(Component.literal("✗ "))
+                                .append(Translations.component(locale, Style.EMPTY, missingKey)));
             }
 
+            Component runnersVal =
+                    Component.literal(String.valueOf(runnerCount)).setStyle(loreStyle(ChatFormatting.GREEN));
+            Component huntersVal =
+                    Component.literal(String.valueOf(hunterCount)).setStyle(loreStyle(ChatFormatting.RED));
+
             ItemLore lore = new ItemLore(List.of(
-                    Component.literal("Runners: ")
-                            .setStyle(Style.EMPTY.withItalic(false).applyFormat(ChatFormatting.GRAY))
-                            .append(Component.literal(String.valueOf(runnerCount))
-                                    .setStyle(Style.EMPTY.withItalic(false).applyFormat(ChatFormatting.GREEN))),
-                    Component.literal("Hunters: ")
-                            .setStyle(Style.EMPTY.withItalic(false).applyFormat(ChatFormatting.GRAY))
-                            .append(Component.literal(String.valueOf(hunterCount))
-                                    .setStyle(Style.EMPTY.withItalic(false).applyFormat(ChatFormatting.RED))),
+                    Translations.component(
+                            locale,
+                            loreStyle(ChatFormatting.GRAY),
+                            "soullink.manhunt.selector.runners_count",
+                            runnersVal),
+                    Translations.component(
+                            locale,
+                            loreStyle(ChatFormatting.GRAY),
+                            "soullink.manhunt.selector.hunters_count",
+                            huntersVal),
                     Component.empty(),
                     canStart
-                            ? Component.literal("Click to start the run!")
-                                    .setStyle(Style.EMPTY.withItalic(false).applyFormat(ChatFormatting.YELLOW))
-                            : Component.literal("Need at least 1 Runner and 1 Hunter")
-                                    .setStyle(Style.EMPTY.withItalic(false).applyFormat(ChatFormatting.RED))));
+                            ? Translations.component(
+                                    locale, loreStyle(ChatFormatting.YELLOW), "soullink.manhunt.selector.start_hint")
+                            : Translations.component(
+                                    locale,
+                                    loreStyle(ChatFormatting.RED),
+                                    "soullink.manhunt.selector.need_both_hint")));
             item.set(DataComponents.LORE, lore);
 
             return item;
@@ -289,14 +313,14 @@ public class SpeedrunnerSelectorGui {
             if (slotIndex < INVENTORY_SIZE && slotIndex >= 0) {
                 handleSelectorClick(slotIndex);
 
-                setCarried(ItemStack.EMPTY);
-
-                if (player instanceof ServerPlayer serverPlayer
-                        && serverPlayer.gameMode.getGameModeForPlayer() == GameType.SPECTATOR) {
-                    ScreenHandlerAccessor accessor = (ScreenHandlerAccessor) this;
-                    accessor.invokeUpdateToClient();
-                } else {
-                    broadcastChanges();
+                if (player.containerMenu == this) {
+                    if (player instanceof ServerPlayer serverPlayer
+                            && serverPlayer.gameMode.getGameModeForPlayer() == GameType.SPECTATOR) {
+                        ScreenHandlerAccessor accessor = (ScreenHandlerAccessor) this;
+                        accessor.invokeUpdateToClient();
+                    } else {
+                        broadcastChanges();
+                    }
                 }
                 return;
             }
@@ -330,13 +354,13 @@ public class SpeedrunnerSelectorGui {
             ManhuntManager manager = ManhuntManager.getInstance();
 
             if (!manager.hasRunners()) {
-                player.sendSystemMessage(RunManager.formatMessage("Need at least one Runner to start!"));
+                player.sendSystemMessage(Translations.prefixed(player, "soullink.manhunt.selector.error.need_runner"));
                 playErrorSound();
                 return;
             }
 
             if (!manager.hasHunters()) {
-                player.sendSystemMessage(RunManager.formatMessage("Need at least one Hunter to start!"));
+                player.sendSystemMessage(Translations.prefixed(player, "soullink.manhunt.selector.error.need_hunter"));
                 playErrorSound();
                 return;
             }
@@ -383,21 +407,15 @@ public class SpeedrunnerSelectorGui {
             }
 
             if (!runnerNames.isEmpty()) {
-                Component runnerMsg = Component.empty()
-                        .append(RunManager.getPrefix())
-                        .append(Component.literal("Runners: ").withStyle(ChatFormatting.GRAY))
-                        .append(Component.literal(String.join(", ", runnerNames))
-                                .withStyle(ChatFormatting.GREEN));
-                server.getPlayerList().broadcastSystemMessage(runnerMsg, false);
+                Component names =
+                        Component.literal(String.join(", ", runnerNames)).withStyle(ChatFormatting.GREEN);
+                Translations.broadcastPrefixed(server, "soullink.manhunt.assigned.runners", names);
             }
 
             if (!hunterNames.isEmpty()) {
-                Component hunterMsg = Component.empty()
-                        .append(RunManager.getPrefix())
-                        .append(Component.literal("Hunters: ").withStyle(ChatFormatting.GRAY))
-                        .append(Component.literal(String.join(", ", hunterNames))
-                                .withStyle(ChatFormatting.RED));
-                server.getPlayerList().broadcastSystemMessage(hunterMsg, false);
+                Component names =
+                        Component.literal(String.join(", ", hunterNames)).withStyle(ChatFormatting.RED);
+                Translations.broadcastPrefixed(server, "soullink.manhunt.assigned.hunters", names);
             }
         }
 

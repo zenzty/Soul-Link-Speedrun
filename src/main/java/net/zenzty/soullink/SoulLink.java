@@ -3,6 +3,8 @@ package net.zenzty.soullink;
 import net.fabricmc.api.ModInitializer;
 import net.zenzty.soullink.server.command.CommandRegistry;
 import net.zenzty.soullink.server.event.EventRegistry;
+import net.zenzty.soullink.server.i18n.PlayerLanguageStore;
+import net.zenzty.soullink.server.i18n.Translations;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -17,6 +19,9 @@ public class SoulLink implements ModInitializer {
     @Override
     public void onInitialize() {
         LOGGER.info("Initializing Soul Link Speedrun");
+
+        Translations.load();
+        PlayerLanguageStore.load();
 
         // Register commands
         CommandRegistry.register();

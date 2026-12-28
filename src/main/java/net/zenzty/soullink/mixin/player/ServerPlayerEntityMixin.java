@@ -4,12 +4,16 @@ import java.util.List;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.Holder;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ClientInformation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.zenzty.soullink.SoulLink;
 import net.zenzty.soullink.server.event.EventRegistry;
+import net.zenzty.soullink.server.i18n.PlayerLanguageStore;
+import net.zenzty.soullink.server.i18n.Translations;
+import net.zenzty.soullink.server.manhunt.CompassTrackingHandler;
 import net.zenzty.soullink.server.manhunt.ManhuntManager;
 import net.zenzty.soullink.server.run.RunManager;
 import org.spongepowered.asm.mixin.Mixin;
@@ -51,7 +55,7 @@ public abstract class ServerPlayerEntityMixin {
 
         Component deathMessage = damageSource.getLocalizedDeathMessage(player);
         Component formattedDeathMessage = Component.empty()
-                .append(RunManager.getPrefix())
+                .append(Translations.prefix())
                 .append(Component.literal("☠ ").withStyle(ChatFormatting.DARK_RED))
                 .append(deathMessage.copy().withStyle(ChatFormatting.RED));
         runManager.getServer().getPlayerList().broadcastSystemMessage(formattedDeathMessage, false);
@@ -75,6 +79,19 @@ public abstract class ServerPlayerEntityMixin {
                     }
                 });
             }
+        }
+    }
+
+    @Inject(method = "updateOptions", at = @At("HEAD"))
+    private void onClientOptionsUpdated(ClientInformation options, CallbackInfo ci) {
+        ServerPlayer player = (ServerPlayer) (Object) this;
+        if (PlayerLanguageStore.get(player.getUUID()) != null) {
+            return;
+        }
+        String oldLocale = Translations.detectClientLocale(player);
+        String newLocale = Translations.matchLocale(options.language());
+        if (!oldLocale.equals(newLocale)) {
+            CompassTrackingHandler.refreshTrackingCompass(player, newLocale);
         }
     }
 }

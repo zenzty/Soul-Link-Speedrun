@@ -5,6 +5,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.zenzty.soullink.SoulLink;
+import net.zenzty.soullink.server.i18n.Translations;
 
 /**
  * Manages the speedrun timer including start, stop, pause, and time formatting. Tracks player input
@@ -122,16 +123,15 @@ public class TimerService {
                 trackedPlayerId = null;
                 SoulLink.LOGGER.info("Player input detected! Timer started at 00:00:00");
             } else {
-                // Show ready message - timer at 00:00:00 waiting for input
                 if (server.getTickCount() % 10 == 0) {
-                    Component readyText = Component.empty()
-                            .append(Component.literal("00:00:00").withStyle(ChatFormatting.WHITE))
-                            .append(Component.literal(" - Move to start").withStyle(ChatFormatting.GRAY));
-                    for (ServerPlayer player : server.getPlayerList().getPlayers()) {
-                        if (isInRunCheck.test(player) && !skipActionBarFor.test(player)) {
-                            player.sendOverlayMessage(readyText);
-                        }
-                    }
+                    Translations.broadcastOverlay(
+                            server,
+                            player -> isInRunCheck.test(player) && !skipActionBarFor.test(player),
+                            locale -> Component.empty()
+                                    .append(Component.literal("00:00:00").withStyle(ChatFormatting.WHITE))
+                                    .append(Component.literal(" - ").withStyle(ChatFormatting.GRAY))
+                                    .append(Translations.component(
+                                            locale, ChatFormatting.GRAY, "soullink.run.move_to_start")));
                 }
             }
             return false;
