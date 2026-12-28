@@ -1,5 +1,10 @@
 package net.zenzty.soullink.server.run;
 
+import java.util.HashMap;
+import java.util.Iterator;
+import java.util.Map;
+import java.util.UUID;
+import java.util.function.Predicate;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
@@ -20,9 +25,25 @@ public class TimerService {
 
     // Timer start: wait for player input (movement or camera)
     private boolean waitingForInput;
-    private java.util.UUID trackedPlayerId;
-    private double trackedX, trackedZ;
-    private float trackedYaw, trackedPitch;
+    private final Map<UUID, InitialPose> trackedPoses = new HashMap<>();
+
+    private record InitialPose(double x, double z, float yaw, float pitch) {
+
+        static InitialPose of(ServerPlayer player) {
+            return new InitialPose(player.getX(), player.getZ(), player.getYRot(), player.getXRot());
+        }
+
+        boolean hasChanged(ServerPlayer player) {
+            double dx = Math.abs(player.getX() - x);
+            double dz = Math.abs(player.getZ() - z);
+            float dYaw = Math.abs(player.getYRot() - yaw) % 360.0f;
+            float dPitch = Math.abs(player.getXRot() - pitch);
+            if (dYaw > 180.0f) {
+                dYaw = 360.0f - dYaw;
+            }
+            return dx > 0.05 || dz > 0.05 || dYaw > 1.0f || dPitch > 1.0f;
+        }
+    }
 
     /**
      * Resets the timer state for a new run.
@@ -31,13 +52,13 @@ public class TimerService {
         timerStartedThisRun = false;
         timerRunning = false;
         waitingForInput = false;
-        trackedPlayerId = null;
+        trackedPoses.clear();
         elapsedTimeMillis = 0;
         startTimeMillis = 0;
     }
 
     public void restore(long elapsedMillis, boolean started, boolean running) {
-        trackedPlayerId = null;
+        trackedPoses.clear();
         waitingForInput = false;
         elapsedTimeMillis = Math.max(0, elapsedMillis);
         timerStartedThisRun = started;
@@ -56,14 +77,11 @@ public class TimerService {
      * @param player The player to track for input
      */
     public void beginWaitingForInput(ServerPlayer player) {
-        if (!timerStartedThisRun && !waitingForInput) {
-            waitingForInput = true;
-            trackedPlayerId = player.getUUID();
-            trackedX = player.getX();
-            trackedZ = player.getZ();
-            trackedYaw = player.getYRot();
-            trackedPitch = player.getXRot();
+        if (player == null || timerStartedThisRun) {
+            return;
         }
+        waitingForInput = true;
+        trackedPoses.put(player.getUUID(), InitialPose.of(player));
     }
 
     /**
@@ -109,9 +127,7 @@ public class TimerService {
      * @return true if timer is running, false otherwise
      */
     public boolean tick(
-            MinecraftServer server,
-            java.util.function.Predicate<ServerPlayer> isInRunCheck,
-            java.util.function.Predicate<ServerPlayer> skipActionBarFor) {
+            MinecraftServer server, Predicate<ServerPlayer> isInRunCheck, Predicate<ServerPlayer> skipActionBarFor) {
         // Wait for player input (movement or camera) to start timer
         if (waitingForInput) {
             if (checkForInput(server, isInRunCheck)) {
@@ -120,7 +136,7 @@ public class TimerService {
                 timerStartedThisRun = true;
                 startTimeMillis = System.currentTimeMillis();
                 timerRunning = true;
-                trackedPlayerId = null;
+                trackedPoses.clear();
                 SoulLink.LOGGER.info("Player input detected! Timer started at 00:00:00");
             } else {
                 if (server.getTickCount() % 10 == 0) {
@@ -156,50 +172,23 @@ public class TimerService {
     }
 
     /**
-     * Check if the player has moved or looked around to start the timer.
+     * Check if any tracked player has moved or looked around to start the timer.
      */
-    private boolean checkForInput(MinecraftServer server, java.util.function.Predicate<ServerPlayer> isInRunCheck) {
-        ServerPlayer trackedPlayer = null;
-        if (trackedPlayerId != null) {
-            trackedPlayer = server.getPlayerList().getPlayer(trackedPlayerId);
-        }
-
-        if (trackedPlayer == null || trackedPlayer.hasDisconnected()) {
-            // Find a new player to track
-            var players = server.getPlayerList().getPlayers().stream()
-                    .filter(isInRunCheck)
-                    .toList();
-            if (players.isEmpty()) {
-                return false;
+    private boolean checkForInput(MinecraftServer server, Predicate<ServerPlayer> isInRunCheck) {
+        Iterator<Map.Entry<UUID, InitialPose>> iterator =
+                trackedPoses.entrySet().iterator();
+        while (iterator.hasNext()) {
+            Map.Entry<UUID, InitialPose> entry = iterator.next();
+            ServerPlayer player = server.getPlayerList().getPlayer(entry.getKey());
+            if (player == null || player.hasDisconnected() || !isInRunCheck.test(player)) {
+                iterator.remove();
+                continue;
             }
-            trackedPlayer = players.get(0);
-            trackedPlayerId = trackedPlayer.getUUID();
-            // Re-capture their position
-            trackedX = trackedPlayer.getX();
-            trackedZ = trackedPlayer.getZ();
-            trackedYaw = trackedPlayer.getYRot();
-            trackedPitch = trackedPlayer.getXRot();
-            return false;
+            if (entry.getValue().hasChanged(player)) {
+                return true;
+            }
         }
-
-        // Check for horizontal movement
-        double dx = Math.abs(trackedPlayer.getX() - trackedX);
-        double dz = Math.abs(trackedPlayer.getZ() - trackedZ);
-
-        // Check for look direction change
-        float dYaw = Math.abs(trackedPlayer.getYRot() - trackedYaw);
-        float dPitch = Math.abs(trackedPlayer.getXRot() - trackedPitch);
-
-        // Handle yaw wrapping (e.g., 359 to 1 degrees)
-        if (dYaw > 180) {
-            dYaw = 360 - dYaw;
-        }
-
-        // Thresholds for detecting intentional input
-        boolean hasMoved = dx > 0.05 || dz > 0.05;
-        boolean hasLooked = dYaw > 1.0f || dPitch > 1.0f;
-
-        return hasMoved || hasLooked;
+        return false;
     }
 
     public boolean isRunning() {
