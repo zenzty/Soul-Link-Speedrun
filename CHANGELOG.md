@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.6.1] - 2026-12-29
+
+### Fixed
+
+- Fixed the run timer not starting in multiplayer when another player moves before the first player.
+
 ## [1.6.0] - 2026-12-28
 
 ### Added
