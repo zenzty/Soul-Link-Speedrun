@@ -9,7 +9,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * SoulLink Speedrun mod entrypoint. This is a thin facade that delegates initialization to
+ * Soul Link mod entrypoint. This is a thin facade that delegates initialization to
  * specialized registry classes.
  */
 public class SoulLink implements ModInitializer {
@@ -18,7 +18,7 @@ public class SoulLink implements ModInitializer {
 
     @Override
     public void onInitialize() {
-        LOGGER.info("Initializing Soul Link Speedrun");
+        LOGGER.info("Initializing Soul Link");
 
         Translations.load();
         PlayerLanguageStore.load();
@@ -29,6 +29,6 @@ public class SoulLink implements ModInitializer {
         // Register all events (server lifecycle, connections, ticks, entities)
         EventRegistry.registerAll();
 
-        LOGGER.info("Soul Link Speedrun initialized successfully!");
+        LOGGER.info("Soul Link initialized successfully!");
     }
 }

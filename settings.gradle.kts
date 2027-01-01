@@ -22,4 +22,4 @@ stonecutter {
 	}
 }
 
-rootProject.name = "Soul-Link-Speedrun"
+rootProject.name = "Soul-Link"

@@ -5,7 +5,7 @@ package net.zenzty.soullink.common;
  */
 public final class SoulLinkConstants {
     public static final String MOD_ID = "soullink";
-    public static final String MOD_NAME = "Soul Link Speedrun";
+    public static final String MOD_NAME = "Soul Link";
 
     private SoulLinkConstants() {
         // Prevent instantiation

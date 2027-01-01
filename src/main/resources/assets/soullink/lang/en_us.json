@@ -35,8 +35,8 @@
   "soullink.command.list.reset": "Reset current run",
   "soullink.command.list.stoprun": "Stop run (Admin)",
 
-  "soullink.welcome.title": "SOUL LINK SPEEDRUN",
-  "soullink.welcome.title_beta": "SOUL LINK SPEEDRUN - BETA RELEASE %s",
+  "soullink.welcome.title": "SOUL LINK",
+  "soullink.welcome.title_beta": "SOUL LINK - BETA RELEASE %s",
   "soullink.welcome.soullink.label": "Soul Link",
   "soullink.welcome.soullink.desc": "All players share health and hunger.",
   "soullink.welcome.goal.label": "Goal",
