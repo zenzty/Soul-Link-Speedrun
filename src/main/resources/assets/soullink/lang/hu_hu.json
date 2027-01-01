@@ -35,8 +35,8 @@
   "soullink.command.list.reset": "Menet újraindítása",
   "soullink.command.list.stoprun": "Leállítás (Admin)",
 
-  "soullink.welcome.title": "SOUL LINK SPEEDRUN",
-  "soullink.welcome.title_beta": "SOUL LINK SPEEDRUN - BÉTA KIADÁS %s",
+  "soullink.welcome.title": "SOUL LINK",
+  "soullink.welcome.title_beta": "SOUL LINK - BÉTA KIADÁS %s",
   "soullink.welcome.soullink.label": "Soul Link",
   "soullink.welcome.soullink.desc": "Közös élet és éhség minden játékosnak.",
   "soullink.welcome.goal.label": "Cél",

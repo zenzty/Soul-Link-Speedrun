@@ -84,7 +84,7 @@ tasks.named<Checkstyle>("checkstyleMain") {
 
 publishMods {
 	file.set(tasks.named<Jar>("jar").flatMap { it.archiveFile })
-	displayName.set("Soul Link Speedrun v$rawModVersion+$mcVersion")
+	displayName.set("Soul Link v$rawModVersion+$mcVersion")
 	version.set("$rawModVersion+$mcVersion")
 	changelog.set(releaseChangelog)
 	type.set(ReleaseType.valueOf(releaseChannel))

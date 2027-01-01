@@ -2,13 +2,13 @@
 	"schemaVersion": 1,
 	"id": "soullink",
 	"version": "${version}",
-	"name": "Soul Link Speedrun",
+	"name": "Soul Link",
 	"description": "A cooperative speedrun mod where players share health and hunger. Work together to defeat the Ender Dragon!",
 	"authors": [
 		"zenzty"
 	],
 	"contact": {
-		"sources": "https://github.com/zenzty/Soul-Link-Speedrun"
+		"sources": "https://github.com/zenzty/Soul-Link"
 	},
 	"license": "GPL-3.0-or-later",
 	"icon": "assets/soullink/icon.png",

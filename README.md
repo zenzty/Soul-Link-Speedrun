@@ -1,11 +1,11 @@
-# Soul Link Speedrun
+# Soul Link
 
-[![Build](https://img.shields.io/github/actions/workflow/status/zenzty/Soul-Link-Speedrun/build.yml?branch=main&label=build)](https://github.com/zenzty/Soul-Link-Speedrun/actions/workflows/build.yml)
-[![Release](https://img.shields.io/github/v/release/zenzty/Soul-Link-Speedrun?label=release)](https://github.com/zenzty/Soul-Link-Speedrun/releases)
+[![Build](https://img.shields.io/github/actions/workflow/status/zenzty/Soul-Link/build.yml?branch=main&label=build)](https://github.com/zenzty/Soul-Link/actions/workflows/build.yml)
+[![Release](https://img.shields.io/github/v/release/zenzty/Soul-Link?label=release)](https://github.com/zenzty/Soul-Link/releases)
 [![Modrinth](https://img.shields.io/modrinth/dt/KZMNviZI?logo=modrinth&label=modrinth&color=1bd96a)](https://modrinth.com/mod/soul-link-speedrun)
 [![CurseForge](https://img.shields.io/curseforge/dt/1426428?logo=curseforge&label=curseforge&color=f16436)](https://www.curseforge.com/minecraft/mc-mods/soul-link-speedrun)
 [![Discord](https://img.shields.io/badge/discord-join-5865f2?logo=discord&logoColor=white)](https://discord.gg/JAUa2DEHfp)
-[![License](https://img.shields.io/github/license/zenzty/Soul-Link-Speedrun?label=license)](LICENSE)
+[![License](https://img.shields.io/github/license/zenzty/Soul-Link?label=license)](LICENSE)
 
 A server-side Fabric mod for cooperative Minecraft speedruns. All players share a single pool of health, hunger, and saturation inside isolated run worlds, and any death ends the attempt for the whole team.
 
@@ -13,7 +13,7 @@ Players connecting to a server or LAN world do not need the mod installed on the
 
 ## Downloads
 
-Download stable builds from [Modrinth](https://modrinth.com/mod/soul-link-speedrun), [CurseForge](https://www.curseforge.com/minecraft/mc-mods/soul-link-speedrun), or [GitHub Releases](https://github.com/zenzty/Soul-Link-Speedrun/releases). The mod is also available directly in the [Aternos](https://aternos.org/) mod list.
+Download stable builds from [Modrinth](https://modrinth.com/mod/soul-link-speedrun), [CurseForge](https://www.curseforge.com/minecraft/mc-mods/soul-link-speedrun), or [GitHub Releases](https://github.com/zenzty/Soul-Link/releases). The mod is also available directly in the [Aternos](https://aternos.org/) mod list.
 
 See [CHANGELOG.md](CHANGELOG.md) for release notes.
 
@@ -45,7 +45,7 @@ See [CHANGELOG.md](CHANGELOG.md) for release notes.
 | `26.2` | `25+` | `>=0.19.3` | `>=0.152.1+26.2` | `0.8.2+26.2` (bundled) |
 | `26.1` - `26.1.2` | `25+` | `>=0.19.3` | `>=0.145.1+26.1` | `0.8.0+26.1.2` (bundled) |
 
-Older Minecraft versions are archived on [`legacy/1.21.11`](https://github.com/zenzty/Soul-Link-Speedrun/tree/legacy/1.21.11) and [`legacy/1.21.1`](https://github.com/zenzty/Soul-Link-Speedrun/tree/legacy/1.21.1) and are no longer maintained.
+Older Minecraft versions are archived on [`legacy/1.21.11`](https://github.com/zenzty/Soul-Link/tree/legacy/1.21.11) and [`legacy/1.21.1`](https://github.com/zenzty/Soul-Link/tree/legacy/1.21.1) and are no longer maintained.
 
 ## Building
 
@@ -64,10 +64,10 @@ Requires **JDK 25**. Supported `26.x` versions are maintained on `main` via [Sto
 
 ## Contributing & Support
 
-- Report bugs or suggest features on [GitHub Issues](https://github.com/zenzty/Soul-Link-Speedrun/issues) or in our [Discord](https://discord.gg/JAUa2DEHfp).
+- Report bugs or suggest features on [GitHub Issues](https://github.com/zenzty/Soul-Link/issues) or in our [Discord](https://discord.gg/JAUa2DEHfp).
 - Pull requests are welcome. Run `./gradlew spotlessApply` and `./gradlew chiseledCheck` before opening a PR.
-- Help translate the mod by submitting a [translation](https://github.com/zenzty/Soul-Link-Speedrun/issues/new?template=translation.yml) using [`en_us.json`](src/main/resources/assets/soullink/lang/en_us.json).
-- Support development on [Ko-fi](https://ko-fi.com/soullinkspeedrun).
+- Help translate the mod by submitting a [translation](https://github.com/zenzty/Soul-Link/issues/new?template=translation.yml) using [`en_us.json`](src/main/resources/assets/soullink/lang/en_us.json).
+- Support development on [Ko-fi](https://ko-fi.com/soullink).
 
 ## Credits & License
 
